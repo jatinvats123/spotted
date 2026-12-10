@@ -82,7 +82,7 @@ describe('CoinGecko matching', () => {
   })
 
   it('resolves an exact crypto symbol to its verified Solana mint', async () => {
-    const mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6K4RjrG6f4pPB263'
+    const mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
     const get: ReturnType<typeof createCoinGecko> = async (path, schema) =>
       schema.parse(path.startsWith('/search')
         ? { rwas: [], coins: [{ id: 'bonk', name: 'Bonk', symbol: 'bonk' }] }
