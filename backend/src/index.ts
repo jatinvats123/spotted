@@ -5,7 +5,9 @@ import {
 } from './coingecko'
 import { normalizeOnchain, normalizeSearch } from './normalize'
 
-type Bindings = {
+import { vision, type VisionBindings } from './vision'
+
+type Bindings = VisionBindings & {
   COINGECKO_API_KEY?: string
   REQUEST_LIMIT: { limit(input: { key: string }): Promise<{ success: boolean }> }
 }
@@ -138,6 +140,8 @@ app.get('/v1/rwa/:id/chart', async (c) => {
   const chart = await get('/rwas/' + id + '/market_chart' + params({ days: String(days) }), chartSchema, chartTtl)
   return c.json(chart.tokenized_prices)
 })
+
+app.route('/v1/vision', vision)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
