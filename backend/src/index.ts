@@ -4,6 +4,7 @@ import {
   optionalNotFound, poolsSchema, priceSchema, searchSchema, stockMarketsSchema, stockSchema, tokenSchema,
 } from './coingecko'
 import { normalizeOnchain, normalizeSearch } from './normalize'
+import { swap } from './swap'
 
 type Bindings = {
   COINGECKO_API_KEY?: string
@@ -138,6 +139,8 @@ app.get('/v1/rwa/:id/chart', async (c) => {
   const chart = await get('/rwas/' + id + '/market_chart' + params({ days: String(days) }), chartSchema, chartTtl)
   return c.json(chart.tokenized_prices)
 })
+
+app.route('/v1/swap', swap)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
