@@ -3,12 +3,14 @@ import { getAddMemoInstruction } from '@solana-program/memo'
 import { getBase64Decoder, getBase64Encoder } from '@solana/kit'
 import { useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, TextInput } from 'react-native'
 import { AddressPill, Badge, Body, Button, Card, Page, Source, Title } from '@/components/spotted-ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { radius, space, type, useSpottedTheme } from '@/constants/spotted-theme'
+import { useCollection } from '@/features/collection/collection-provider'
 import { useNetwork } from '@/features/network/use-network'
+import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
 import { baseUnitsToNumber, formatTokenAmount, premiumPct } from '@/features/trade/amounts'
 import { waitForConfirmation } from '@/features/trade/confirm'
 import { buildPaperSpotMemo, PaperSpot } from '@/features/trade/memo'
@@ -71,6 +73,8 @@ export default function TradeScreen() {
 
 function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void }) {
   const colors = useSpottedTheme()
+  const router = useRouter()
+  const collection = useCollection()
   const wallet = useSeekerWallet()
   const network = useNetwork()
   const devnet = wallet.chain === 'solana:devnet'
@@ -83,6 +87,13 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
   const [failure, setFailure] = useState<string>()
   const [receipt, setReceipt] = useState<Receipt>()
   const [noticeAck, setNoticeAck] = useState<boolean>()
+
+  // Seeker perk: Genesis Token holders pay with SKR by default (until they pick something else).
+  const seeker = useSeekerStatus(owner)
+  const payPicked = useRef(false)
+  useEffect(() => {
+    if (seeker.data?.isGenesisHolder && !payPicked.current) setPayWith('SKR')
+  }, [seeker.data?.isGenesisHolder])
 
   useEffect(() => {
     AsyncStorage.getItem(NOTICE_KEY).then((value) => setNoticeAck(value === '1')).catch(() => setNoticeAck(false))
@@ -160,12 +171,12 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
     if (result.status !== 'success' || !result.signature) {
       throw new Error(result.error ?? 'The order did not go through. Nothing was spent. Try again.')
     }
-    setReceipt({
-      kind: 'buy',
-      signature: result.signature,
-      outAmount: baseUnitsToNumber(result.totalOutputAmount ?? fresh.outAmount, fresh.outputDecimals),
-      symbol: fresh.outputSymbol,
-      usd,
+    const outAmount = baseUnitsToNumber(result.totalOutputAmount ?? fresh.outAmount, fresh.outputDecimals)
+    setReceipt({ kind: 'buy', signature: result.signature, outAmount, symbol: fresh.outputSymbol, usd })
+    collection.add({
+      kind: 'buy', symbol: params.symbol, name: params.name, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
+      priceUsd: outAmount > 0 ? usd / outAmount : fresh.pricing.executionPriceUsd,
+      signature: result.signature, cluster: 'solana:mainnet', amount: outAmount,
     })
     void balances.refetch()
   }
@@ -186,6 +197,11 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
       kind: 'paper',
       spot: { ...spot, signature, cluster: 'solana:devnet' },
       explorerUrl: network.getExplorerUrl('tx/' + signature),
+    })
+    // The collection tracks the token's own market price, so "since you spotted" compares like with like.
+    collection.add({
+      kind: 'paper', symbol: params.symbol, name: params.name, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
+      priceUsd: data?.pricing.outputPriceUsd ?? spot.priceUsd, signature, cluster: 'solana:devnet',
     })
   }
 
@@ -208,6 +224,7 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
             </>
           )}
         </Card>
+        <Button title="See it in your Collection" onPress={() => router.replace('/collection')} />
         <Button secondary title="Done" onPress={onBack} />
         <Button secondary title={receipt.kind === 'buy' ? 'Buy more' : 'Spot again'} onPress={() => { setReceipt(undefined); void quote.refetch() }} />
       </Page>
@@ -241,7 +258,9 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
             paddingHorizontal: space.medium, color: colors.text, fontSize: type.title, backgroundColor: colors.background }} />
         {!usdValid ? <Notice tone="error">Enter an amount from $1 to $500.</Notice> : null}
         <Label>Pay with</Label>
-        <Chips label="Pay with" disabled={busy} value={payWith} onChange={setPayWith} options={payOptions} />
+        <Chips label="Pay with" disabled={busy} value={payWith} options={payOptions}
+          onChange={(symbol) => { payPicked.current = true; setPayWith(symbol) }} />
+        {seeker.data?.isGenesisHolder ? <Body muted>Seeker Genesis holder: SKR is picked for you. Switch any time.</Body> : null}
         {pay.symbol === 'SKR' ? <Body muted>Paying with SKR, the Seeker token.</Body> : null}
         <Label>Max slippage</Label>
         <Chips label="Max slippage" disabled={busy} value={slippageBps} onChange={setSlippageBps} options={SLIPPAGE_OPTIONS} />

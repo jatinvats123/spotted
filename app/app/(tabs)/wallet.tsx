@@ -5,6 +5,7 @@ import { Linking } from 'react-native'
 import { AddressPill, Badge, Body, Button, Card, Page, Title } from '@/components/spotted-ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useNetwork } from '@/features/network/use-network'
+import { SeekerCard } from '@/features/seeker/seeker-card'
 
 function walletError(error: unknown) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
@@ -64,6 +65,7 @@ export default function WalletScreen() {
   return (
     <Page>
       <Title>Wallet</Title>
+      <SeekerCard owner={wallet.account?.address} />
       <Card>
         <Badge>{devnet ? 'Devnet' : 'Mainnet'}</Badge>
         {wallet.account ? (
