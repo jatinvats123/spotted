@@ -21,11 +21,15 @@ Spotted ranks Solana stock versions that have a price and at least $25,000 of po
 
 ## Demo-ready brands
 
-| Brand | Evidence |
-| --- | --- |
-| Tesla | Phase 1 CoinGecko verification recorded Tesla xStock above the liquidity threshold with a price and a Solana mint. See DATA_NOTES.md. |
+These GeckoTerminal Solana pool snapshots, reviewed December 11, 2026, show a USD price and more than $25,000 in liquidity. Pool values change. Confirm the in-app quote before the demo.
 
-Fresh coverage for other brands and the current Tesla quote require live CoinGecko verification.
+| Brand | Token | Observed USD price | Observed pool liquidity | Source |
+| --- | --- | ---: | ---: | --- |
+| Tesla | TSLAx | $414.90 | $355.47K | [GeckoTerminal pool](https://www.geckoterminal.com/solana/pools/HHQUnUbmWLrYzkscDY1C3deEFbGtiGBGoHjpANogmvum) |
+| NVIDIA | NVDAx | $136.18 | $2.43M | [GeckoTerminal pool](https://www.geckoterminal.com/solana/pools/49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6) |
+| Apple | AAPLx | $344.82 | $275.39K | [GeckoTerminal pool](https://www.geckoterminal.com/solana/pools/CKwJZwm7oj3nu4653N1EpDrqXbXAYXoPFiPeEnLouF8y) |
+| Microsoft | MSFTx | $500.33 | $360.21K | [GeckoTerminal pool](https://www.geckoterminal.com/solana/pools/D6bRhQUcR9B7bPbbqgxpE17MjyUjBtr8hHQCcJoHrrv1) |
+| Amazon | AMZNx | $250.14 | $411.36K | [GeckoTerminal pool](https://www.geckoterminal.com/solana/pools/6m5aXAve4uh6Kt4ytKyCLWNMjd8PYP5vujwNCtycrUiD) |
 
 ## Identification quality
 
@@ -41,5 +45,5 @@ The ten-photo accuracy and latency test is pending until ten labeled real photos
 ## Verification
 
 - Backend TypeScript and all 13 Worker tests passed. The app passed TypeScript and lint. The 39 app tests outside the template reset-script suite passed. The full suite hit Windows symlink permission errors in the reset-script tests.
-- Android prebuild completed. The development Worker returned HTTP 200 for health and HTTP 400 for a malformed JPEG. Requests to Gemini and CoinGecko returned upstream connection errors in the Windows execution environment, so the live scan and fresh market coverage remain pending.
+- Android prebuild completed. The development Worker returned HTTP 200 for health and HTTP 400 for a malformed JPEG. Requests to Gemini and CoinGecko returned upstream connection errors in the Windows execution environment, so the live scan and in-app market requests remain pending.
 - Native installation and the ten-photo identification check remain pending. The Phase 2 emulator requires a successful boot and does not use the Phase 3 serial.
