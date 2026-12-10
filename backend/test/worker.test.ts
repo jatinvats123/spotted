@@ -23,6 +23,19 @@ describe('cacheControlFor', () => {
       expect(cacheControlFor(path, 200)).toBe('public, max-age=60, stale-while-revalidate=300')
     }
   })
+  it('caches the Phase 2 data routes per their freshness', () => {
+    const q = (s: string) => new URLSearchParams(s)
+    expect(cacheControlFor('/v1/onchain/token/abc/ohlcv', 200, q('range=1D'))).toBe('public, max-age=60')
+    expect(cacheControlFor('/v1/onchain/token/abc/ohlcv', 200, q('range=3M'))).toBe('public, max-age=600')
+    expect(cacheControlFor('/v1/onchain/token/abc/ohlcv', 200)).toBe('public, max-age=600')
+    expect(cacheControlFor('/v1/onchain/token/abc/activity', 200)).toBe('public, max-age=30')
+    expect(cacheControlFor('/v1/onchain/token/abc/holders', 200)).toBe('public, max-age=600')
+    expect(cacheControlFor('/v1/wallet/abc/portfolio', 200)).toBe('public, max-age=60')
+    expect(cacheControlFor('/v1/fx', 200)).toBe('public, max-age=600')
+    expect(cacheControlFor('/v1/discover', 200)).toBe('public, max-age=60')
+    expect(cacheControlFor('/v1/wallet/abc/portfolio', 502)).toBe('no-store')
+  })
+
   it('never caches swaps, vision, health or errors', () => {
     for (const path of ['/v1/swap/quote', '/v1/swap/execute', '/v1/vision/identify', '/health', '/v1/unknown']) {
       expect(cacheControlFor(path, 200)).toBe('no-store')

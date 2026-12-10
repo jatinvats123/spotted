@@ -1,9 +1,10 @@
 import { Hono, type MiddlewareHandler } from 'hono'
-import { ApiError, chartSchema, createCoinGecko, infoSchema, mintPattern, optionalNotFound, poolsSchema, priceSchema, searchSchema, tokenSchema } from './coingecko'
-import { normalizeOnchain, normalizeSearch } from './normalize'
+import { ApiError, chartSchema, createCoinGecko, searchSchema } from './coingecko'
+import { normalizeSearch } from './normalize'
+import { tokenData } from './token-data'
 import { cacheControlFor } from './cache-control'
 import { collection } from './collection'
-import { buildStock, metadataTtl, params, priceTtl, stockId } from './stock'
+import { buildStock, metadataTtl, params, stockId } from './stock'
 import { swap } from './swap'
 import { vision, type VisionBindings } from './vision'
 
@@ -28,7 +29,9 @@ function validQuery(value: string | undefined) {
 
 app.use('*', async (c, next) => {
   await next()
-  c.res.headers.set('Cache-Control', cacheControlFor(c.req.path, c.res.status))
+  // A route may opt out of caching by setting no-store itself (e.g. Discover while the catalog builds).
+  if (c.res.headers.get('Cache-Control') === 'no-store') return
+  c.res.headers.set('Cache-Control', cacheControlFor(c.req.path, c.res.status, new URL(c.req.url).searchParams))
 })
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
@@ -61,25 +64,6 @@ app.get('/v1/stock/:query', async (c) => {
   return c.json(await buildStock(get, query))
 })
 
-app.get('/v1/onchain/token/:mint', async (c) => {
-  const mint = c.req.param('mint')
-  if (!mintPattern.test(mint)) throw new ApiError(400, 'invalid_mint', 'Enter a valid Solana mint address.')
-  const get = createCoinGecko(c.env.COINGECKO_API_KEY, new URL(c.req.url).origin, c.executionCtx)
-  const path = '/onchain/networks/solana/tokens/' + mint
-  const [token, price, info, pools] = await Promise.all([
-    get(path, tokenSchema, priceTtl),
-    optionalNotFound(get('/onchain/simple/networks/solana/token_price/' + mint + '?include_24hr_price_change=true', priceSchema, priceTtl)),
-    optionalNotFound(get(path + '/info', infoSchema, metadataTtl)),
-    optionalNotFound(get(path + '/pools', poolsSchema, priceTtl)),
-  ])
-  const data = normalizeOnchain(mint, price, info, pools)
-  const attributes = token.data.attributes
-  return c.json({
-    mint, name: attributes.name, symbol: attributes.symbol, image: attributes.image_url ?? null,
-    ...data, priceUsd: data.priceUsd ?? attributes.price_usd ?? null,
-  })
-})
-
 app.get('/v1/rwa/:id/chart', async (c) => {
   const id = c.req.param('id')
   const days = Number(c.req.query('days') ?? '7')
@@ -94,6 +78,7 @@ app.get('/v1/rwa/:id/chart', async (c) => {
 app.route('/v1/swap', swap)
 app.route('/v1/collection', collection)
 app.route('/v1/vision', vision)
+app.route('/v1/onchain/token', tokenData)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
@@ -101,4 +86,5 @@ app.onError((error, c) => {
   return c.json({ error: { code: 'internal_error', message: 'Something went wrong. Try again shortly.' } }, 500)
 })
 
+export { app }
 export default app

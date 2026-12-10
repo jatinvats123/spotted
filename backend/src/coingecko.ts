@@ -5,6 +5,8 @@ const numericMetric = z.union([
   z.string().trim().regex(/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i).transform(Number).pipe(z.number()),
 ]).nullish()
 const metric = z.preprocess((value) => typeof value === 'string' && !value.trim() ? null : value, numericMetric)
+export const lenientMetric = metric.catch(null)
+export { metric }
 const asset = z.object({ id: z.string(), name: z.string(), symbol: z.string(), asset_type: z.string() })
 const coin = z.object({ id: z.string(), name: z.string(), symbol: z.string(), thumb: z.string().nullish() })
 const token = coin.extend({
@@ -28,6 +30,9 @@ export const priceSchema = z.object({
     attributes: z.object({
       token_prices: z.record(z.string(), metric).default({}),
       h24_price_change_percentage: z.record(z.string(), metric).default({}),
+      h24_volume_usd: z.record(z.string(), lenientMetric).nullish().catch(null),
+      market_cap_usd: z.record(z.string(), lenientMetric).nullish().catch(null),
+      total_reserve_in_usd: z.record(z.string(), lenientMetric).nullish().catch(null),
     }),
   }),
 })
@@ -45,9 +50,21 @@ export const infoSchema = z.object({
   data: z.object({
     attributes: z.object({
       gt_score: metric,
-      holders: z.object({ count: metric }).nullish(),
+      gt_score_details: z.object({
+        pool: lenientMetric, transaction: lenientMetric, creation: lenientMetric, info: lenientMetric, holders: lenientMetric,
+      }).nullish().catch(null),
+      holders: z.object({
+        count: metric,
+        distribution_percentage: z.object({
+          top_10: lenientMetric, '11_20': lenientMetric, '21_40': lenientMetric, rest: lenientMetric,
+        }).nullish().catch(null),
+      }).nullish(),
       mint_authority: z.string().nullish(),
       freeze_authority: z.string().nullish(),
+      is_honeypot: z.string().nullish().catch(null),
+      developer_holding_percentage: lenientMetric,
+      coingecko_coin_id: z.string().nullish().catch(null),
+      categories: z.array(z.string()).nullish().catch(null),
     }),
   }),
 })
