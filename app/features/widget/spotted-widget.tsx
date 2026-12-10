@@ -11,22 +11,23 @@ export type SpottedWidgetProps = {
 const SpottedWidgetLayout = (props: SpottedWidgetProps) => {
   'widget'
   return (
-    <Column modifiers={[fillMaxSize(), background('#0B1F17'), cornerRadius(20), paddingAll(14)]}>
-      <Text color={'#7FE3B5'} style={{ fontSize: 13, fontWeight: '700' }}>SPOTTED</Text>
+    <Column modifiers={[fillMaxSize(), background('#0A0B0D'), cornerRadius(20), paddingAll(14)]}>
+      <Text color={'#C6FF3D'} style={{ fontSize: 13, fontWeight: '700' }}>SPOTTED</Text>
       {props.rows.length === 0 ? (
-        <Text color={'#E8F3EE'} style={{ fontSize: 14 }}>Spot something to track it here.</Text>
+        <Text color={'#F5F7FA'} style={{ fontSize: 14 }}>Spot something to track it here.</Text>
       ) : (
         props.rows.map((row) => (
           <Row key={row.symbol} modifiers={[fillMaxWidth(), paddingAll(2)]}>
-            <Text color={'#E8F3EE'} style={{ fontSize: 15, fontWeight: '700' }}>{row.symbol}</Text>
+            <Text color={'#F5F7FA'} style={{ fontSize: 15, fontWeight: '700' }}>{row.symbol}</Text>
             <Spacer modifiers={[fillMaxWidth(0.1)]} />
-            <Text color={'#E8F3EE'} style={{ fontSize: 15 }}>{row.price}</Text>
+            <Text color={'#F5F7FA'} style={{ fontSize: 15 }}>{row.price}</Text>
             <Spacer modifiers={[fillMaxWidth(0.1)]} />
-            <Text color={row.up === null ? '#9DB3A9' : row.up ? '#7FE3B5' : '#FF8A80'} style={{ fontSize: 15, fontWeight: '700' }}>{row.change}</Text>
+            <Text color={row.up === null ? '#8A93A0' : row.up ? '#3DDC97' : '#FF5C6C'} style={{ fontSize: 15, fontWeight: '700' }}>{row.change}</Text>
           </Row>
         ))
       )}
-      <Text color={'#9DB3A9'} style={{ fontSize: 11 }}>{props.updated}</Text>
+      <Text color={'#8A93A0'} style={{ fontSize: 11 }}>{props.updated}</Text>
+      <Text color={'#8A93A0'} style={{ fontSize: 10 }}>Data by CoinGecko API</Text>
     </Column>
   )
 }

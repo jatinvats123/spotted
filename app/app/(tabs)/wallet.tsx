@@ -1,8 +1,12 @@
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { lamports, signature } from '@solana/kit'
+import * as Haptics from 'expo-haptics'
+import { Droplets, ExternalLink, LogIn, LogOut, PenLine, Send, Wallet } from 'lucide-react-native'
 import { useState } from 'react'
 import { Linking } from 'react-native'
-import { AddressPill, Badge, Body, Button, Card, Page, Title } from '@/components/spotted-ui'
+import {
+  AppHeader, Badge, Body, Button, Caption, Card, CopyField, Disclosure, Label, Notice, Screen, Segmented, useToast,
+} from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useNetwork } from '@/features/network/use-network'
 import { SeekerCard } from '@/features/seeker/seeker-card'
@@ -24,11 +28,14 @@ function walletError(error: unknown) {
   }
 }
 
+type Outcome = { tone: 'success' | 'error' | 'info'; message: string }
+
 export default function WalletScreen() {
   const wallet = useSeekerWallet()
   const network = useNetwork()
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string>()
+  const [notice, setNotice] = useState<Outcome>()
   const [transaction, setTransaction] = useState<string>()
   const devnet = wallet.chain === 'solana:devnet'
 
@@ -37,9 +44,12 @@ export default function WalletScreen() {
     setBusy(true)
     setNotice(undefined)
     try {
-      setNotice(await action())
+      const message = await action()
+      setNotice({ tone: 'success', message })
+      toast.show(message)
     } catch (error) {
-      setNotice(walletError(error))
+      setNotice({ tone: 'error', message: walletError(error) })
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined)
     } finally {
       setBusy(false)
     }
@@ -55,6 +65,7 @@ export default function WalletScreen() {
       const status = confirmation.value[0]
       if (status?.err) throw new Error('The devnet transaction failed. Check it on Solana Explorer.')
       if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
         return 'Devnet memo transaction confirmed.'
       }
       await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -63,67 +74,75 @@ export default function WalletScreen() {
   }
 
   return (
-    <Page>
-      <Title>Wallet</Title>
-      <SeekerCard owner={wallet.account?.address} />
+    <Screen header={<AppHeader large title="Wallet" />}>
       <Card>
-        <Badge>{devnet ? 'Devnet' : 'Mainnet'}</Badge>
+        <Label muted>Network</Label>
+        <Segmented
+          label="Network"
+          disabled={busy}
+          value={network.chain}
+          onChange={(id) => {
+            const choice = network.networks.find((candidate) => candidate.id === id)
+            if (!choice) return
+            setNotice(undefined)
+            setTransaction(undefined)
+            network.setSelectedNetwork(choice)
+          }}
+          options={network.networks.map((choice) => ({ value: choice.id, label: choice.id === 'solana:devnet' ? 'Devnet' : 'Mainnet' }))}
+        />
         {wallet.account ? (
           <>
-            <Body strong>Connected wallet</Body>
-            <AddressPill key={wallet.account.address} address={wallet.account.address} />
-            <Button title="Sign in to Spotted" disabled={busy} onPress={() => { void run(async () => {
+            <CopyField key={wallet.account.address} label="Connected wallet" value={wallet.account.address} />
+            <Button title="Sign in to Spotted" icon={LogIn} loading={busy} onPress={() => { void run(async () => {
               await wallet.signIn({ statement: 'Sign in to Spotted', address: wallet.account?.address, uri: wallet.identity.uri, chainId: wallet.chain })
               return 'Signed in to Spotted.'
             }) }} />
-            <Button secondary title="Sign message" disabled={busy} onPress={() => { void run(async () => {
+            <Button variant="secondary" title="Sign message" icon={PenLine} disabled={busy} onPress={() => { void run(async () => {
               await wallet.signMessages(new TextEncoder().encode('Sign in to Spotted'))
               return 'Message signed.'
             }) }} />
-            <Button secondary title="Disconnect" disabled={busy} onPress={() => { void run(async () => {
+            <Button variant="ghost" size="md" title="Disconnect" icon={LogOut} disabled={busy} onPress={() => { void run(async () => {
               await wallet.disconnect()
               return 'Wallet disconnected.'
             }) }} />
           </>
         ) : (
-          <Button title={busy ? 'Waiting for wallet…' : 'Connect wallet'} disabled={busy} onPress={() => { void run(async () => {
-            await wallet.connect()
-            return 'Wallet connected.'
-          }) }} />
+          <>
+            <Body muted>Connect a Mobile Wallet Adapter wallet. Your keys stay in the wallet; Spotted only asks it to sign.</Body>
+            <Button title={busy ? 'Waiting for wallet…' : 'Connect wallet'} icon={Wallet} loading={busy} onPress={() => { void run(async () => {
+              await wallet.connect()
+              return 'Wallet connected.'
+            }) }} />
+          </>
         )}
+        <Badge tone={devnet ? 'accent' : 'warn'}>{devnet ? 'Devnet · free test network' : 'Mainnet · real funds'}</Badge>
       </Card>
-      {notice && <Body>{notice}</Body>}
-      <Card>
-        <Body strong>Network</Body>
-        {network.networks.map((choice) => (
-          <Button key={choice.id} secondary title={choice.id === 'solana:devnet' ? 'Devnet' : 'Mainnet'}
-            disabled={busy || choice.id === network.chain} onPress={() => {
-              setNotice(undefined)
-              setTransaction(undefined)
-              network.setSelectedNetwork(choice)
-            }} />
-        ))}
-      </Card>
-      {devnet && (
+      {notice ? <Notice tone={notice.tone}>{notice.message}</Notice> : null}
+
+      <SeekerCard owner={wallet.account?.address} />
+
+      {devnet ? (
         <Card>
-          <Body strong>Devnet tools</Body>
-          <Button secondary title="Request devnet airdrop" disabled={busy || !wallet.account} onPress={() => { void run(async () => {
-            const address = wallet.account?.address
-            if (!address) return 'Connect a wallet first.'
-            try {
-              await wallet.client.rpc.requestAirdrop(address, lamports(1_000_000_000n)).send()
-              return 'Devnet airdrop requested.'
-            } catch {
-              return 'The airdrop failed. Try Solana Faucet with your devnet address.'
-            }
-          }) }} />
-          <Button secondary title="Open Solana Faucet" onPress={() => { void Linking.openURL('https://faucet.solana.com').catch(() => undefined) }} />
-          <Button title="Send test transaction" disabled={busy || !wallet.account} onPress={() => { void run(sendMemo) }} />
-          {transaction && <Button secondary title="View devnet transaction" onPress={() => {
-            void Linking.openURL(network.getExplorerUrl('tx/' + transaction)).catch(() => undefined)
-          }} />}
+          <Disclosure title="Developer tools">
+            <Caption muted>Devnet SOL is free test money for paying network fees.</Caption>
+            <Button variant="secondary" title="Request devnet airdrop" icon={Droplets} disabled={busy || !wallet.account} onPress={() => { void run(async () => {
+              const address = wallet.account?.address
+              if (!address) return 'Connect a wallet first.'
+              try {
+                await wallet.client.rpc.requestAirdrop(address, lamports(1_000_000_000n)).send()
+                return 'Devnet airdrop requested.'
+              } catch {
+                throw new Error('The airdrop failed. Try Solana Faucet with your devnet address.')
+              }
+            }) }} />
+            <Button variant="secondary" title="Open Solana Faucet" icon={ExternalLink} onPress={() => { void Linking.openURL('https://faucet.solana.com').catch(() => undefined) }} />
+            <Button title="Send test transaction" icon={Send} disabled={busy || !wallet.account} onPress={() => { void run(sendMemo) }} />
+            {transaction ? <Button variant="ghost" size="md" title="View devnet transaction" icon={ExternalLink} onPress={() => {
+              void Linking.openURL(network.getExplorerUrl('tx/' + transaction)).catch(() => undefined)
+            }} /> : null}
+          </Disclosure>
         </Card>
-      )}
-    </Page>
+      ) : null}
+    </Screen>
   )
 }

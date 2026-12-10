@@ -1,8 +1,6 @@
 import { useRouter } from 'expo-router'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Body, Button, Card, Source } from '@/components/spotted-ui'
-import { space } from '@/constants/spotted-theme'
+import { ArrowRight, RotateCcw, Search } from 'lucide-react-native'
+import { Attribution, Badge, Body, Button, Caption, H2, Notice, Sheet } from '@/components/ui'
 import type { VisionResult } from '@/services/vision-api'
 
 export function SpotResult({ result, dismiss }: { result: VisionResult; dismiss: () => void }) {
@@ -10,67 +8,63 @@ export function SpotResult({ result, dismiss }: { result: VisionResult; dismiss:
   const { identification, match } = result
   const cryptoMint = match?.type === 'coin' ? match.solanaMint : null
 
+  const heading =
+    match?.type === 'stock'
+      ? 'We spotted ' + (identification.brand ?? match.company)
+      : match?.type === 'coin'
+        ? match.name
+        : identification.kind === 'unknown'
+          ? 'Couldn’t identify a tradable asset'
+          : 'No tokenized match found'
+
   return (
-    <Modal transparent visible animationType="slide" onRequestClose={dismiss}>
-      <View style={styles.overlay}>
-        <Pressable accessible={false} onPress={dismiss} style={StyleSheet.absoluteFill} />
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheet}>
-          <Card>
-            <Body strong>
-              {match?.type === 'stock'
-                ? 'We spotted ' + (identification.brand ?? match.company) + ' · ' + match.ticker
-                : match?.type === 'coin'
-                  ? match.name + ' · ' + match.symbol
-                  : identification.kind === 'unknown'
-                    ? 'Couldn’t identify a tradable asset'
-                    : 'No tokenized match found'}
-            </Body>
-            {identification.reason ? <Body muted>{identification.reason}</Body> : null}
-            {match?.type === 'stock' && (
-              <>
-                <Source />
-                <Button
-                  title={'See ' + match.ticker + ' on Solana'}
-                  onPress={() => {
-                    dismiss()
-                    router.push({ pathname: '/stock/[id]', params: { id: match.id, from: 'scan' } })
-                  }}
-                />
-              </>
-            )}
-            {match?.type === 'coin' && (
-              <>
-                <Source />
-                {cryptoMint ? (
-                  <Button
-                    title={'See ' + match.symbol + ' on Solana'}
-                    onPress={() => {
-                      dismiss()
-                      router.push({ pathname: '/token/[mint]', params: { mint: cryptoMint } })
-                    }}
-                  />
-                ) : (
-                  <Body muted>CoinGecko lists this asset without a Solana mint.</Body>
-                )}
-              </>
-            )}
-            <Button title="Try again" secondary onPress={dismiss} />
+    <Sheet visible onClose={dismiss}>
+      <H2>{heading}</H2>
+      {match?.type === 'stock' ? <Badge tone="accent">{match.company + ' · ' + match.ticker}</Badge> : null}
+      {match?.type === 'coin' ? <Badge tone="accent">{match.symbol.toUpperCase()}</Badge> : null}
+      {identification.reason ? <Body muted>{identification.reason}</Body> : null}
+      {match?.type === 'stock' && (
+        <>
+          <Button
+            title={'See ' + match.ticker + ' on Solana'}
+            icon={ArrowRight}
+            onPress={() => {
+              dismiss()
+              router.push({ pathname: '/stock/[id]', params: { id: match.id, from: 'scan' } })
+            }}
+          />
+          <Attribution kind="market" />
+        </>
+      )}
+      {match?.type === 'coin' && (
+        <>
+          {cryptoMint ? (
             <Button
-              title="Search instead"
-              secondary
+              title={'See ' + match.symbol.toUpperCase() + ' on Solana'}
+              icon={ArrowRight}
               onPress={() => {
                 dismiss()
-                router.push('/search')
+                router.push({ pathname: '/token/[mint]', params: { mint: cryptoMint } })
               }}
             />
-          </Card>
-        </SafeAreaView>
-      </View>
-    </Modal>
+          ) : (
+            <Notice tone="info">CoinGecko lists this asset without a Solana mint.</Notice>
+          )}
+          <Attribution kind="market" />
+        </>
+      )}
+      {!match ? <Caption muted>Try a closer photo of the logo, or search for the company.</Caption> : null}
+      <Button title="Try again" variant="secondary" icon={RotateCcw} onPress={dismiss} />
+      <Button
+        title="Search instead"
+        variant="ghost"
+        size="md"
+        icon={Search}
+        onPress={() => {
+          dismiss()
+          router.push('/search')
+        }}
+      />
+    </Sheet>
   )
 }
-
-const styles = StyleSheet.create({
-  overlay: { backgroundColor: '#0009', flex: 1, justifyContent: 'flex-end' },
-  sheet: { padding: space.medium },
-})

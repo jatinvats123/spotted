@@ -3,10 +3,11 @@ import * as Haptics from 'expo-haptics'
 import * as ImagePicker from 'expo-image-picker'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
+import { Camera, Images, Search } from 'lucide-react-native'
 import { Linking, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Body, Button, Card, Title } from '@/components/spotted-ui'
-import { radius, space, useSpottedTheme } from '@/constants/spotted-theme'
+import { Body, BodyStrong, Button, Caption, H1, Notice } from '@/components/ui'
+import { radius, space, useTheme } from '@/constants/spotted-theme'
 import { preparePhoto, type SpotPhoto } from '@/features/spot/photo'
 import { SpotResult } from '@/features/spot/result'
 import { Scanning } from '@/features/spot/scanning'
@@ -16,7 +17,7 @@ type ScanState = 'idle' | 'opening' | 'scanning'
 
 export default function SpotScreen() {
   const router = useRouter()
-  const colors = useSpottedTheme()
+  const { colors } = useTheme()
   const camera = useRef<CameraView>(null)
   const active = useRef<AbortController | null>(null)
   const [lastPhoto, setLastPhoto] = useState<SpotPhoto | null>(null)
@@ -104,8 +105,11 @@ export default function SpotScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Title>Spotted</Title>
-      <View style={[styles.preview, { backgroundColor: colors.card, borderColor: colors.edge }]}>
+      <View style={{ gap: space.xs }}>
+        <H1>Spot</H1>
+        <Caption muted>Point. Spot. Own.</Caption>
+      </View>
+      <View style={[styles.preview, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
         {hasCamera && (
           <CameraView
             ref={camera}
@@ -119,12 +123,12 @@ export default function SpotScreen() {
           />
         )}
         {status === 'scanning' ? (
-          <View style={[styles.center, { backgroundColor: colors.card }]}>
+          <View style={[styles.center, { backgroundColor: colors.surface }]}>
             <Scanning />
           </View>
         ) : !hasCamera ? (
           <View style={styles.center}>
-            <Body strong>Spot a brand or asset</Body>
+            <BodyStrong>Spot a brand or asset</BodyStrong>
             <Body muted>
               {cameraError ??
                 (permission?.granted === false
@@ -132,11 +136,13 @@ export default function SpotScreen() {
                   : 'Point your camera at a logo or product label.')}
             </Body>
             {cameraError ? (
-              <Button title="Retry camera" secondary onPress={() => setCameraError(undefined)} />
+              <Button title="Retry camera" variant="secondary" size="md" onPress={() => setCameraError(undefined)} />
             ) : permission && !permission.granted ? (
               <Button
                 title={permission.canAskAgain ? 'Enable camera' : 'Open settings'}
-                secondary
+                variant="secondary"
+                size="md"
+                icon={Camera}
                 onPress={() => {
                   const action = permission.canAskAgain ? requestPermission() : Linking.openSettings()
                   void action.catch(() => setError('Could not open camera permissions.'))
@@ -147,30 +153,39 @@ export default function SpotScreen() {
         ) : null}
       </View>
       {error && (
-        <Card>
+        <Notice tone="error">
+          <View style={{ gap: space.s }}>
           <Body>{error}</Body>
           {lastPhoto && (
             <Button
               title="Retry scan"
-              secondary
+              variant="secondary"
+              size="md"
               disabled={busy}
               onPress={() => {
                 void scan(async () => lastPhoto)
               }}
             />
           )}
-        </Card>
+          </View>
+        </Notice>
       )}
-      {hasCamera && <Button title="Take photo" disabled={busy || !cameraReady} onPress={takePhoto} />}
-      <Button title="Pick a photo" secondary={!!hasCamera} disabled={busy} onPress={pickPhoto} />
-      <Button title="Search instead" secondary onPress={() => router.push('/search')} />
+      {hasCamera && <Button title="Take photo" icon={Camera} loading={status === 'opening'} disabled={busy || !cameraReady} onPress={takePhoto} />}
+      <View style={{ flexDirection: 'row', gap: space.s }}>
+        <View style={{ flex: 1 }}>
+          <Button title="Pick a photo" icon={Images} variant={hasCamera ? 'secondary' : 'primary'} size="md" disabled={busy} onPress={pickPhoto} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button title="Search" icon={Search} variant="secondary" size="md" onPress={() => router.push('/search')} />
+        </View>
+      </View>
       {result && <SpotResult result={result} dismiss={() => setResult(undefined)} />}
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: space.medium, gap: space.small },
-  preview: { flex: 1, minHeight: 120, overflow: 'hidden', borderWidth: 1, borderRadius: radius.panel },
-  center: { flex: 1, justifyContent: 'center', gap: space.small, padding: space.medium },
+  screen: { flex: 1, padding: space.l, gap: space.m },
+  preview: { flex: 1, minHeight: 120, overflow: 'hidden', borderWidth: 1, borderRadius: radius.xl },
+  center: { flex: 1, justifyContent: 'center', gap: space.m, padding: space.l },
 })

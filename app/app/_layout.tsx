@@ -7,6 +7,7 @@ import { AppProviders } from '@/components/app-providers'
 // Importing this defines the background price-alert task at startup, so WorkManager runs can find it.
 import { addAlertTapListener, checkPricesNow, ensureBackgroundCheck } from '@/features/alerts/alerts-native'
 import { useCollection } from '@/features/collection/collection-provider'
+import { useTheme } from '@/constants/spotted-theme'
 
 /** Opens the right screen from an alert, and re-checks prices whenever the app returns to the foreground. */
 function AlertsBridge() {
@@ -29,11 +30,12 @@ function AlertsBridge() {
 }
 
 export default function RootLayout() {
+  const { colors, scheme } = useTheme()
   return (
     <AppProviders>
       <AlertsBridge />
-      <Stack screenOptions={{ headerShown: false }} />
-      <StatusBar style="auto" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     </AppProviders>
   )
 }

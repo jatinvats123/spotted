@@ -8,6 +8,7 @@ const version: StockVersion = {
   issuer: 'xStocks',
   symbol: 'TSLAX',
   name: 'Tesla xStock',
+  image: null,
   solanaMint: 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
   priceUsd: 400,
   priceSource: 'geckoterminal',
@@ -26,7 +27,7 @@ describe('Solana stock recommendations', () => {
     expect(result.best?.score).toBeCloseTo((0.5 * Math.log10(1_900_000)) / 7 + 0.3 + 0.2 * 0.79)
     expect(result.ranked).toHaveLength(2)
     expect(result.reasons).toContain('Within 0.1% of the market reference')
-    expect(result.reasons).toContain('GT score 79')
+    expect(result.reasons).toContain('GT Score 79')
   })
 
   it('requires a mint, positive price and at least $25,000 of liquidity', () => {

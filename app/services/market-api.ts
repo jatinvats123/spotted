@@ -10,6 +10,7 @@ export interface StockVersion {
   issuer: string | null
   symbol: string
   name: string
+  image: string | null
   solanaMint: string | null
   priceUsd: number | null
   priceSource: 'coingecko' | 'geckoterminal' | null
@@ -31,6 +32,7 @@ interface TokenDetail {
   mint: string
   name: string
   symbol: string
+  image: string | null
   priceUsd: number | null
   change24h: number | null
   gtScore: number | null

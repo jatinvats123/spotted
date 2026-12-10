@@ -1,5 +1,6 @@
 import type { Address } from '@solana/kit'
-import { Badge, Body, Card } from '@/components/spotted-ui'
+import { BadgeCheck } from 'lucide-react-native'
+import { Badge, Body, BodyStrong, Card, Skeleton } from '@/components/ui'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { useSeekerStatus } from './use-seeker-status'
 
@@ -7,13 +8,15 @@ import { useSeekerStatus } from './use-seeker-status'
 export function SeekerCard({ owner }: { owner: Address | undefined }) {
   const status = useSeekerStatus(owner)
   if (!owner) return null
+  const holder = status.data?.isGenesisHolder
   return (
     <Card>
-      {status.data?.isGenesisHolder ? <Badge>Seeker Genesis</Badge> : null}
-      <Body strong>{status.isPending ? 'Checking Seeker perks…' : status.data?.isGenesisHolder ? 'Seeker Genesis Token verified' : 'Seeker perks'}</Body>
+      {holder ? <Badge tone="accent" icon={BadgeCheck}>Seeker Genesis</Badge> : null}
+      <BodyStrong>{status.isPending ? 'Checking Seeker perks…' : holder ? 'Seeker Genesis Token verified' : 'Seeker perks'}</BodyStrong>
+      {status.isPending ? <Skeleton.Line width="80%" /> : null}
       {status.data ? (
         <Body muted>
-          {status.data.isGenesisHolder
+          {holder
             ? `SKR is your default way to pay, and your Collection carries the Genesis spotter badge. SKR balance: ${formatTokenAmount(status.data.skrBalance)}.`
             : `Connect the wallet that holds your Seeker Genesis Token to unlock the Genesis spotter badge and SKR-first checkout. SKR balance: ${formatTokenAmount(status.data.skrBalance)}.`}
         </Body>

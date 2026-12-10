@@ -49,7 +49,7 @@ export function recommend(versions: StockVersion[], referencePrice: number | nul
           : gap.toFixed(2) + '% ' + (best.premiumPct > 0 ? 'above' : 'below') + ' the market reference',
       )
     }
-    if (best.version.gtScore !== null) reasons.push('GT score ' + best.version.gtScore)
+    if (best.version.gtScore !== null) reasons.push('GT Score ' + Math.round(best.version.gtScore))
   }
   return { best, ranked, reasons }
 }
