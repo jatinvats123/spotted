@@ -2,6 +2,7 @@ import {
   ApiError, coinMarketsSchema, type createCoinGecko, infoSchema, mintPattern, optionalNotFound, poolsSchema,
   priceSchema, searchSchema, stockMarketsSchema, stockSchema,
 } from './coingecko'
+import { derivativesSchema, perpReference, premiumPct, verdict, type PerpSource } from './fair-price'
 import { normalizeOnchain, normalizeSearch } from './normalize'
 
 type Get = ReturnType<typeof createCoinGecko>
@@ -15,7 +16,17 @@ export function params(query: Record<string, string>) {
 }
 
 /** Every tokenized version of one company's stock, with Solana pool data where a mint exists. */
-export async function buildStock(get: Get, query: string) {
+export type FairPrice = {
+  perpIndex: number | null
+  tokenizedMarket: number | null
+  reference: number | null
+  referenceKind: 'perp_index' | 'tokenized_market' | null
+  fundingRate: number | null
+  sources: PerpSource[]
+  asOf: string
+}
+
+export async function buildStock(get: Get, query: string, nowMs = Date.now()) {
   const slug = query.toLowerCase()
   const getStock = (id: string) => get('/rwas/' + encodeURIComponent(id) + '?tokens=true', stockSchema, metadataTtl)
   let stock = stockId.test(slug) ? await optionalNotFound(getStock(slug)) : undefined
@@ -29,10 +40,12 @@ export async function buildStock(get: Get, query: string) {
 
   const tokens = stock.tokens
   const mints = [...new Set(tokens.map((t) => t.platforms?.solana).filter((mint): mint is string => !!mint && mintPattern.test(mint)))]
-  const [markets, coins, onchainPrices] = await Promise.all([
+  const [markets, coins, onchainPrices, derivatives] = await Promise.all([
     get('/rwas/markets' + params({ ids: stock.id }), stockMarketsSchema, priceTtl),
     tokens.length ? get('/coins/markets' + params({ vs_currency: 'usd', ids: tokens.map((t) => t.id).join(','), per_page: '250' }), coinMarketsSchema, priceTtl) : [],
     mints.length ? optionalNotFound(get('/onchain/simple/networks/solana/token_price/' + mints.join(',') + '?include_24hr_price_change=true', priceSchema, priceTtl)) : undefined,
+    // A derivatives failure must never break the stock route.
+    optionalNotFound(get('/derivatives?rwa_ids=' + encodeURIComponent(stock.id), derivativesSchema, priceTtl)).catch(() => null),
   ])
   const marketById = new Map(coins.map((coin) => [coin.id, coin]))
   const solanaByMint = new Map(await Promise.all(mints.map(async (mint) => {
@@ -43,13 +56,25 @@ export async function buildStock(get: Get, query: string) {
     ])
     return [mint, normalizeOnchain(mint, onchainPrices, info, pools)] as const
   })))
-  const referencePrice = markets[0]?.tokenized_market_data?.current_price ?? null
+  const tokenizedMarket = markets[0]?.tokenized_market_data?.current_price ?? null
+  const perp = derivatives ? perpReference(derivatives, stock.id, nowMs / 1000) : null
+  const reference = perp?.price ?? tokenizedMarket
+  const fair: FairPrice = {
+    perpIndex: perp?.price ?? null,
+    tokenizedMarket,
+    reference,
+    referenceKind: perp ? 'perp_index' : tokenizedMarket !== null ? 'tokenized_market' : null,
+    fundingRate: perp?.fundingRate ?? null,
+    sources: perp?.sources ?? [],
+    asOf: new Date(nowMs).toISOString(),
+  }
 
   return {
     company: stock.name,
     ticker: stock.symbol.toUpperCase(),
-    referencePrice,
-    referencePriceKind: referencePrice === null ? null : 'tokenized_market' as const,
+    referencePrice: fair.reference,
+    referencePriceKind: fair.referenceKind,
+    fair,
     versions: tokens.map((token) => {
       const market = marketById.get(token.id)
       const mint = token.platforms?.solana
@@ -57,6 +82,7 @@ export async function buildStock(get: Get, query: string) {
       const data = solanaMint ? solanaByMint.get(solanaMint) : undefined
       const pool = data?.topPools[0]
       const priceUsd = data?.priceUsd ?? market?.current_price ?? null
+      const premium = premiumPct(priceUsd, fair.reference)
       return {
         rwaId: stock.id,
         tokenId: token.id,
@@ -72,6 +98,8 @@ export async function buildStock(get: Get, query: string) {
         volume24hUsd: pool?.volume24hUsd ?? null,
         gtScore: data?.gtScore ?? null,
         holders: data?.holders ?? null,
+        premiumPct: premium,
+        verdict: verdict(premium),
       }
     }),
   }
