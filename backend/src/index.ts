@@ -2,6 +2,7 @@ import { Hono, type MiddlewareHandler } from 'hono'
 import { ApiError, chartSchema, createCoinGecko, searchSchema } from './coingecko'
 import { normalizeSearch } from './normalize'
 import { buildCatalog, discover } from './catalog'
+import { fx } from './fx'
 import { getStockCoins } from './stock-coins'
 import { tokenData } from './token-data'
 import { wallet } from './wallet'
@@ -83,6 +84,7 @@ app.route('/v1/collection', collection)
 app.route('/v1/vision', vision)
 app.route('/v1/onchain/token', tokenData)
 app.route('/v1/wallet', wallet)
+app.route('/v1/fx', fx)
 app.route('/v1/discover', discover)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
