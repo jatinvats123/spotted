@@ -1,0 +1,102 @@
+{
+  "search": {
+    "rwas": [
+      {
+        "id": "tesla",
+        "name": "Tesla",
+        "symbol": "TSLA",
+        "asset_type": "stock"
+      },
+      {
+        "id": "t-rex-2x-inverse-tesla-daily-target-etf",
+        "name": "T-Rex 2x Inverse Tesla Daily Target ETF",
+        "symbol": "TSLZ",
+        "asset_type": "etf"
+      }
+    ],
+    "coins": [
+      {
+        "id": "tesla-xstock",
+        "name": "Tesla xStock",
+        "api_symbol": "tesla-xstock",
+        "symbol": "TSLAX",
+        "market_cap_rank": 343,
+        "thumb": "https://coin-images.coingecko.com/coins/images/55638/thumb/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png",
+        "large": "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png"
+      },
+      {
+        "id": "tesla-ondo-tokenized-stock",
+        "name": "Tesla (Ondo Tokenized Stock)",
+        "api_symbol": "tesla-ondo-tokenized-stock",
+        "symbol": "TSLAON",
+        "market_cap_rank": 598,
+        "thumb": "https://coin-images.coingecko.com/coins/images/68628/thumb/tslaon_160x160.png",
+        "large": "https://coin-images.coingecko.com/coins/images/68628/large/tslaon_160x160.png"
+      }
+    ]
+  },
+  "xstockPrice": {
+    "data": {
+      "id": "7a2d6f3d-33ea-455a-9ae5-c5949ec857f2",
+      "type": "simple_token_price",
+      "attributes": {
+        "token_prices": {
+          "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "348.6612262168767135658302521163590457695472"
+        },
+        "h24_price_change_percentage": {
+          "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "-2.931433714022085"
+        }
+      }
+    }
+  },
+  "ondoPrice": {
+    "data": {
+      "id": "ec564776-d66c-46d0-9e9c-91c08c5ad6e8",
+      "type": "simple_token_price",
+      "attributes": {
+        "token_prices": {
+          "KeGv7bsfR4MheC1CkmnAVceoApjrkvBhHYjWb67ondo": null
+        },
+        "h24_price_change_percentage": {
+          "KeGv7bsfR4MheC1CkmnAVceoApjrkvBhHYjWb67ondo": ""
+        }
+      }
+    }
+  },
+  "xstockInfo": {
+    "data": {
+      "attributes": {
+        "gt_score": 79.22077922077922,
+        "holders": {
+          "count": 70982
+        },
+        "mint_authority": "yes",
+        "freeze_authority": "yes"
+      }
+    }
+  },
+  "xstockPools": {
+    "data": [
+      {
+        "attributes": {
+          "address": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
+          "name": "TSLAx / USDC",
+          "reserve_in_usd": "1902368.2181",
+          "volume_usd": {
+            "h24": "1871666.96534079"
+          }
+        }
+      },
+      {
+        "attributes": {
+          "address": "HHQUnUbmWLrYzkscDY1C3deEFbGtiGBGoHjpANogmvum",
+          "name": "TSLAx / USDC",
+          "reserve_in_usd": "305480.2064",
+          "volume_usd": {
+            "h24": "73307.4067749174"
+          }
+        }
+      }
+    ]
+  }
+}
