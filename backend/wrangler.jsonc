@@ -8,6 +8,8 @@
   "assets": { "directory": "./public" },
   // Workers Caching: a tiered cache in front of the Worker. Every Worker response sets Cache-Control explicitly.
   "cache": { "enabled": true },
+  // Rebuilds the Discover catalog and the tokenized-stock coin index every 6 hours.
+  "triggers": { "crons": ["0 */6 * * *"] },
   "kv_namespaces": [{ "binding": "SPOTTED_KV", "id": "581ad80f336a4bec9b79c2adb7baaa86" }],
   "ratelimits": [
     {

@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from 'hono'
 import { ApiError, chartSchema, createCoinGecko, searchSchema } from './coingecko'
 import { normalizeSearch } from './normalize'
+import { buildCatalog, discover } from './catalog'
 import { getStockCoins } from './stock-coins'
 import { tokenData } from './token-data'
 import { wallet } from './wallet'
@@ -82,6 +83,7 @@ app.route('/v1/collection', collection)
 app.route('/v1/vision', vision)
 app.route('/v1/onchain/token', tokenData)
 app.route('/v1/wallet', wallet)
+app.route('/v1/discover', discover)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
@@ -89,5 +91,16 @@ app.onError((error, c) => {
   return c.json({ error: { code: 'internal_error', message: 'Something went wrong. Try again shortly.' } }, 500)
 })
 
+/** Cron (every 6 hours): rebuild the Discover catalog and the tokenized-stock coin index. */
+const CRON_ORIGIN = 'https://spotted-api.spotted-worker.workers.dev'
+
+export async function scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+  const get = createCoinGecko(env.COINGECKO_API_KEY, CRON_ORIGIN, ctx)
+  ctx.waitUntil(Promise.allSettled([
+    buildCatalog(env, get),
+    getStockCoins(env, get, { force: true }),
+  ]))
+}
+
 export { app }
-export default app
+export default { fetch: app.fetch, scheduled }
