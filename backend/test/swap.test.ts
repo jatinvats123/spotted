@@ -8,7 +8,9 @@ import {
 
 const USDC = PAY_TOKENS[0].mint
 const SOL = PAY_TOKENS[1].mint
+const SKR = PAY_TOKENS[2].mint
 const TSLAX = 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB'
+const AAPLX = 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp'
 const wallet = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM'
 
 function errorCode(fn: () => unknown) {
@@ -24,17 +26,36 @@ function errorCode(fn: () => unknown) {
 describe('parseQuoteRequest', () => {
   it('accepts an allowlisted pay token and defaults slippage', () => {
     expect(parseQuoteRequest({ inputMint: USDC, outputMint: TSLAX, usd: '5' })).toEqual({
-      inputMint: USDC, outputMint: TSLAX, usd: 5, taker: undefined, slippageBps: DEFAULT_SLIPPAGE_BPS,
+      side: 'buy', inputMint: USDC, outputMint: TSLAX, usd: 5, taker: undefined, slippageBps: DEFAULT_SLIPPAGE_BPS,
     })
   })
 
-  it('rejects pay tokens outside the allowlist', () => {
-    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC, usd: '5' }))).toBe('invalid_input_token')
+  it('rejects pairs that are neither a buy nor a sell', () => {
+    expect(errorCode(() => parseQuoteRequest({ inputMint: USDC, outputMint: SOL, usd: '5' }))).toBe('invalid_pair')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: AAPLX, amount: '100' }))).toBe('invalid_pair')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: SKR, outputMint: USDC, amount: '100' }))).toBe('invalid_pair')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: SKR, amount: '100' }))).toBe('invalid_pair')
   })
 
-  it('rejects buying a pay token or an invalid mint', () => {
-    expect(errorCode(() => parseQuoteRequest({ inputMint: USDC, outputMint: SOL, usd: '5' }))).toBe('invalid_output_token')
+  it('rejects invalid mints', () => {
     expect(errorCode(() => parseQuoteRequest({ inputMint: USDC, outputMint: 'not-a-mint', usd: '5' }))).toBe('invalid_output_token')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: 'bad', outputMint: USDC, amount: '5' }))).toBe('invalid_input_token')
+  })
+
+  it('parses a sell sized in base units', () => {
+    expect(parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC, amount: '01420663' })).toMatchObject({
+      side: 'sell', inputMint: TSLAX, outputMint: USDC, amount: '1420663',
+    })
+    expect(parseQuoteRequest({ inputMint: TSLAX, outputMint: SOL, amount: '5' }).side).toBe('sell')
+  })
+
+  it('requires exactly one of usd and amount', () => {
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC, amount: '100', usd: '5' }))).toBe('invalid_amount')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: USDC, outputMint: TSLAX, amount: '100', usd: '5' }))).toBe('invalid_amount')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC }))).toBe('invalid_amount')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC, amount: '1.5' }))).toBe('invalid_amount')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: TSLAX, outputMint: USDC, amount: '0' }))).toBe('invalid_amount')
+    expect(errorCode(() => parseQuoteRequest({ inputMint: USDC, outputMint: TSLAX, amount: '100' }))).toBe('invalid_amount')
   })
 
   it('bounds the USD amount', () => {
@@ -72,7 +93,7 @@ describe('amount helpers', () => {
 })
 
 describe('normalizeOrder', () => {
-  const request = { inputMint: USDC, outputMint: TSLAX, usd: 5, slippageBps: 50 }
+  const request = { side: 'buy' as const, inputMint: USDC, outputMint: TSLAX, usd: 5, slippageBps: 50 }
   const ctx = { request, inputDecimals: 6, outputDecimals: 8, outputSymbol: 'TSLAx', inputPriceUsd: 1, outputPriceUsd: 351.1 }
 
   it('normalizes a real Jupiter V2 order', () => {

@@ -32,31 +32,65 @@ export const MAX_SLIPPAGE_BPS = 300
 const priceTtl = 60
 const metadataTtl = 3600
 
+export const MAX_SELL_USD = 10_000
+/** Tokens a sell can receive. */
+export const RECEIVE_MINTS = new Set<string>([PAY_TOKENS[0].mint, PAY_TOKENS[1].mint])
+
 export type QuoteRequest = {
+  side: 'buy' | 'sell'
   inputMint: string
   outputMint: string
+  /** Buy size in USD. Sells are sized by `amount` and get `usd` from the price check. */
   usd: number
+  /** Sell size in input-token base units. */
+  amount?: string
   taker?: string
   slippageBps: number
 }
 
+const PAIR_ERROR = 'Sell a stock token for USDC or SOL, or buy one with USDC, SOL or SKR.'
+
 export function parseQuoteRequest(query: Record<string, string | undefined>): QuoteRequest {
   const inputMint = query.inputMint ?? ''
   const outputMint = query.outputMint ?? ''
-  if (!payByMint.has(inputMint)) throw new ApiError(400, 'invalid_input_token', 'Pay with USDC, SOL or SKR.')
-  if (!mintPattern.test(outputMint) || payByMint.has(outputMint)) {
-    throw new ApiError(400, 'invalid_output_token', 'Choose a valid token to buy.')
-  }
-  const usd = Number(query.usd)
-  if (!Number.isFinite(usd) || usd < MIN_USD || usd > MAX_USD) {
-    throw new ApiError(400, 'invalid_amount', `Enter an amount from $${MIN_USD} to $${MAX_USD}.`)
+  if (!mintPattern.test(inputMint)) throw new ApiError(400, 'invalid_input_token', 'Choose a valid token to pay with.')
+  if (!mintPattern.test(outputMint)) throw new ApiError(400, 'invalid_output_token', 'Choose a valid token to buy.')
+  let side: 'buy' | 'sell'
+  if (payByMint.has(inputMint) && !payByMint.has(outputMint)) side = 'buy'
+  else if (!payByMint.has(inputMint) && RECEIVE_MINTS.has(outputMint)) side = 'sell'
+  else throw new ApiError(400, 'invalid_pair', PAIR_ERROR)
+
+  const hasUsd = query.usd !== undefined && query.usd !== ''
+  const hasAmount = query.amount !== undefined && query.amount !== ''
+  let usd = 0
+  let amount: string | undefined
+  if (side === 'buy') {
+    if (!hasUsd || hasAmount) throw new ApiError(400, 'invalid_amount', `Enter an amount from $${MIN_USD} to $${MAX_USD}.`)
+    usd = Number(query.usd)
+    if (!Number.isFinite(usd) || usd < MIN_USD || usd > MAX_USD) {
+      throw new ApiError(400, 'invalid_amount', `Enter an amount from $${MIN_USD} to $${MAX_USD}.`)
+    }
+    usd = Math.round(usd * 100) / 100
+  } else {
+    const raw = query.amount ?? ''
+    if (!hasAmount || hasUsd || !/^\d{1,30}$/.test(raw) || BigInt(raw) <= 0n) {
+      throw new ApiError(400, 'invalid_amount', 'Enter how much to sell.')
+    }
+    amount = BigInt(raw).toString()
   }
   const taker = query.taker || undefined
   if (taker !== undefined && !mintPattern.test(taker)) throw new ApiError(400, 'invalid_wallet', 'The wallet address is not valid.')
   const rawSlippage = query.slippageBps ? Number(query.slippageBps) : DEFAULT_SLIPPAGE_BPS
   if (!Number.isFinite(rawSlippage)) throw new ApiError(400, 'invalid_slippage', 'Slippage must be a number.')
   const slippageBps = Math.min(MAX_SLIPPAGE_BPS, Math.max(MIN_SLIPPAGE_BPS, Math.round(rawSlippage)))
-  return { inputMint, outputMint, usd: Math.round(usd * 100) / 100, taker, slippageBps }
+  return { side, inputMint, outputMint, usd, ...(amount ? { amount } : {}), taker, slippageBps }
+}
+
+/** Checks a sell's USD value is inside the allowed range. */
+export function checkSellUsd(inUsd: number) {
+  if (!Number.isFinite(inUsd) || inUsd < MIN_USD || inUsd > MAX_SELL_USD) {
+    throw new ApiError(400, 'invalid_amount', `Sell between $${MIN_USD} and $${MAX_SELL_USD.toLocaleString('en-US')} at a time.`)
+  }
 }
 
 /** USD → smallest unit, rounded down so we never spend more than asked. */
@@ -130,13 +164,14 @@ export type QuoteContext = {
 export function normalizeOrder(order: JupiterOrder, ctx: QuoteContext) {
   const { request } = ctx
   if (!order.outAmount || !order.inAmount || order.outAmount === '0') {
-    throw new ApiError(404, 'no_route', order.errorMessage || order.error || 'No route to buy this token right now.')
+    throw new ApiError(404, 'no_route', order.errorMessage || order.error || `No route to ${request.side} this token right now.`)
   }
   const outTokens = baseUnitsToNumber(order.outAmount, ctx.outputDecimals)
   const inUsd = order.inUsdValue ?? baseUnitsToNumber(order.inAmount, ctx.inputDecimals) * ctx.inputPriceUsd
   const failure = order.errorCode ? ORDER_ERRORS[order.errorCode] ?? { code: 'order_error', message: order.errorMessage || 'This order cannot be built right now.' } : null
   const transaction = order.transaction ? order.transaction : null
   return {
+    side: request.side,
     requestId: order.requestId ?? null,
     inputMint: request.inputMint,
     outputMint: request.outputMint,
@@ -209,17 +244,45 @@ export const swap = new Hono<{ Bindings: Bindings }>()
 
 swap.get('/quote', async (c) => {
   const request = parseQuoteRequest(c.req.query())
-  const pay = payByMint.get(request.inputMint)!
   const get = createCoinGecko(c.env.COINGECKO_API_KEY, new URL(c.req.url).origin, c.executionCtx)
-  const [prices, outToken] = await Promise.all([
+  const stockMint = request.side === 'buy' ? request.outputMint : request.inputMint
+  const pay = payByMint.get(request.side === 'buy' ? request.inputMint : request.outputMint)!
+  const [prices, stockToken] = await Promise.all([
     optionalNotFound(get(`/onchain/simple/networks/solana/token_price/${request.inputMint},${request.outputMint}`, priceSchema, priceTtl)),
-    optionalNotFound(get('/onchain/networks/solana/tokens/' + request.outputMint, tokenMetaSchema, metadataTtl)),
+    optionalNotFound(get('/onchain/networks/solana/tokens/' + stockMint, tokenMetaSchema, metadataTtl)),
   ])
-  if (!outToken) throw new ApiError(404, 'unknown_token', "This token isn't listed on CoinGecko, so Spotted won't route to it.")
-  const inputPriceUsd = pickPrice(prices, request.inputMint) ?? (pay.stable ? 1 : null)
-  if (inputPriceUsd === null) throw new ApiError(503, 'price_unavailable', `${pay.symbol} price is unavailable. Try USDC.`)
-  const amountIn = usdToBaseUnits(request.usd, inputPriceUsd, pay.decimals)
-  if (amountIn <= 0n) throw new ApiError(400, 'invalid_amount', 'That amount is too small.')
+  if (!stockToken) {
+    if (request.side === 'sell') throw new ApiError(400, 'invalid_input_token', "This token isn't listed on CoinGecko, so Spotted won't route it.")
+    throw new ApiError(404, 'unknown_token', "This token isn't listed on CoinGecko, so Spotted won't route to it.")
+  }
+  const stockDecimals = stockToken.data.attributes.decimals
+
+  let amountIn: bigint
+  let inputPriceUsd: number
+  let inputDecimals: number
+  let outputDecimals: number
+  let outputSymbol: string
+  if (request.side === 'buy') {
+    const price = pickPrice(prices, request.inputMint) ?? (pay.stable ? 1 : null)
+    if (price === null) throw new ApiError(503, 'price_unavailable', `${pay.symbol} price is unavailable. Try USDC.`)
+    inputPriceUsd = price
+    inputDecimals = pay.decimals
+    outputDecimals = stockDecimals
+    outputSymbol = stockToken.data.attributes.symbol
+    amountIn = usdToBaseUnits(request.usd, inputPriceUsd, pay.decimals)
+    if (amountIn <= 0n) throw new ApiError(400, 'invalid_amount', 'That amount is too small.')
+  } else {
+    const price = pickPrice(prices, request.inputMint)
+    if (price === null) throw new ApiError(503, 'price_unavailable', 'This token has no price right now, so it cannot be sold here.')
+    inputPriceUsd = price
+    inputDecimals = stockDecimals
+    outputDecimals = pay.decimals
+    outputSymbol = pay.symbol
+    amountIn = BigInt(request.amount ?? '0')
+    const inUsd = baseUnitsToNumber(amountIn.toString(), stockDecimals) * price
+    checkSellUsd(inUsd)
+    request.usd = Math.round(inUsd * 100) / 100
+  }
 
   const query = new URLSearchParams({
     inputMint: request.inputMint,
@@ -232,11 +295,11 @@ swap.get('/quote', async (c) => {
 
   return c.json(normalizeOrder(order, {
     request,
-    inputDecimals: pay.decimals,
-    outputDecimals: outToken.data.attributes.decimals,
-    outputSymbol: outToken.data.attributes.symbol,
+    inputDecimals,
+    outputDecimals,
+    outputSymbol,
     inputPriceUsd,
-    outputPriceUsd: pickPrice(prices, request.outputMint),
+    outputPriceUsd: pickPrice(prices, request.outputMint) ?? (request.side === 'sell' && pay.stable ? 1 : null),
   }))
 })
 
