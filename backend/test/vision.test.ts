@@ -115,11 +115,15 @@ describe('vision Worker route', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ identification: { kind: 'unknown' }, match: null, alternatives: [] })
     const [url, request] = fetchMock.mock.calls[0]
-    expect(url).toContain('gemini-3.8-flash:generateContent')
+    expect(url).toContain('gemini-3.5-flash-lite:generateContent')
     expect(request.headers['x-goog-api-key']).toBe('test-key')
     expect(JSON.parse(request.body)).toMatchObject({
       contents: [{ parts: [{ inlineData: { data: photo.image, mimeType: photo.mediaType } }, expect.any(Object)] }],
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: { type: 'object' } },
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: { type: 'object' },
+        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+      },
     })
   })
 })

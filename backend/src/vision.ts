@@ -94,12 +94,14 @@ export function parseGeminiResponse(body: unknown): Identification {
   throw new ApiError(502, 'vision_format', 'Photo identification returned an unreadable result. Try again.')
 }
 
+const defaultModel = 'gemini-3.5-flash-lite'
+
 async function identifyPhoto(photo: z.infer<typeof requestSchema>, env: VisionBindings) {
   if (!env.GEMINI_API_KEY) throw new ApiError(503, 'vision_unconfigured', 'Photo identification is temporarily unavailable.')
-  const model = encodeURIComponent(env.VISION_MODEL || 'gemini-3.8-flash')
+  const model = env.VISION_MODEL || defaultModel
   let response: Response
   try {
-    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       signal: AbortSignal.timeout(20_000),
@@ -109,7 +111,11 @@ async function identifyPhoto(photo: z.infer<typeof requestSchema>, env: VisionBi
           { inlineData: { mimeType: photo.mediaType, data: photo.image } },
           { text: 'Identify the main product or asset shown.' },
         ] }],
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema,
+          ...(model === defaultModel && { thinkingConfig: { thinkingLevel: 'MINIMAL' } }),
+        },
       }),
     })
   } catch (error) {

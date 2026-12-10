@@ -13,7 +13,7 @@ Use a dedicated Android emulator for Phase 2. Use the serial shown by `adb devic
 
 ## How Spotted uses CoinGecko
 
-Spotted sends a compressed JPEG to `POST /v1/vision/identify`. The Worker uses Gemini to identify the visible brand or logo and estimate the public parent company, ticker, commodity, or crypto symbol. It limits scans to 10 per IP per minute and accepts JPEGs up to 1.5 MiB. The Worker does not store the image. Gemini uses a private Worker credential and a configurable `VISION_MODEL`, which defaults to `gemini-3.8-flash`.
+Spotted sends a compressed JPEG to `POST /v1/vision/identify`. The Worker uses Gemini to identify the visible brand or logo and estimate the public parent company, ticker, commodity, or crypto symbol. It limits scans to 10 per IP per minute and accepts JPEGs up to 1.5 MiB. The Worker does not store the image. Gemini uses a private Worker credential and a configurable `VISION_MODEL`, which defaults to `gemini-3.5-flash-lite`.
 
 The Worker uses CoinGecko `/search` to validate the ticker or company against real-world assets classified as stocks. Crypto matches use CoinGecko coin search and `/coins/{id}` for the listed Solana mint. The existing `GET /v1/stock/:query` and `GET /v1/rwa/:id/chart?days=7` provide issuer comparisons and the tokenized market price chart. The reference price is the CoinGecko tokenized market aggregate. For a Solana mint, `GET /v1/onchain/token/:mint` adds GeckoTerminal price, pool liquidity, GT score, and available authority and holder data.
 
@@ -45,5 +45,5 @@ The ten-photo accuracy and latency test is pending until ten labeled real photos
 ## Verification
 
 - Backend TypeScript and all 13 Worker tests passed. The app passed TypeScript and lint. The 39 app tests outside the template reset-script suite passed. The full suite hit Windows symlink permission errors in the reset-script tests.
-- Android prebuild completed. The development Worker returned HTTP 200 for health and HTTP 400 for a malformed JPEG. Requests to Gemini and CoinGecko returned upstream connection errors in the Windows execution environment, so the live scan and in-app market requests remain pending.
+- Android prebuild and Android JavaScript export completed. The local Wrangler Worker returned HTTP 200 for health and HTTP 400 for a malformed JPEG. It could not connect to the external APIs in this Windows session. With the host proxy, the same Hono market handlers returned two eligible Solana Tesla versions and 169 seven-day chart points. A direct Gemini Flash-Lite call using the full schema from the Worker identified a synthetic Tesla label as TSLA in 11 seconds. Real-photo accuracy remains pending.
 - Native installation and the ten-photo identification check remain pending. The Phase 2 emulator requires a successful boot and does not use the Phase 3 serial.
