@@ -8,8 +8,8 @@ import {
 export class AppConfig {
   static identity: DappIdentity = {
     name: 'Spotted',
-    uri: process.env.EXPO_PUBLIC_APP_URI ?? 'https://spotted.example.com',
-    icon: process.env.EXPO_PUBLIC_APP_ICON ?? '/favicon.ico',
+    uri: process.env.EXPO_PUBLIC_APP_URI ?? 'https://spotted-api.spotted-worker.workers.dev',
+    icon: process.env.EXPO_PUBLIC_APP_ICON ?? '/icon.png',
   }
   static networks: SolanaCluster[] = [
     createSolanaDevnet({ url: process.env.EXPO_PUBLIC_SOLANA_DEVNET_RPC_URL ?? 'https://api.devnet.solana.com' }),
