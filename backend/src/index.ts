@@ -4,11 +4,14 @@ import {
   optionalNotFound, poolsSchema, priceSchema, searchSchema, stockMarketsSchema, stockSchema, tokenSchema,
 } from './coingecko'
 import { normalizeOnchain, normalizeSearch } from './normalize'
+import { collection } from './collection'
+import { swap } from './swap'
 
 import { vision, type VisionBindings } from './vision'
 
 type Bindings = VisionBindings & {
   COINGECKO_API_KEY?: string
+  JUPITER_API_KEY?: string
   REQUEST_LIMIT: { limit(input: { key: string }): Promise<{ success: boolean }> }
 }
 
@@ -141,6 +144,8 @@ app.get('/v1/rwa/:id/chart', async (c) => {
   return c.json(chart.tokenized_prices)
 })
 
+app.route('/v1/swap', swap)
+app.route('/v1/collection', collection)
 app.route('/v1/vision', vision)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
