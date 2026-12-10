@@ -33,7 +33,7 @@ export function SpotResult({ result, dismiss }: { result: VisionResult; dismiss:
                   title={'See ' + match.ticker + ' on Solana'}
                   onPress={() => {
                     dismiss()
-                    router.push({ pathname: '/stock/[id]', params: { id: match.id } })
+                    router.push({ pathname: '/stock/[id]', params: { id: match.id, from: 'scan' } })
                   }}
                 />
               </>

@@ -18,7 +18,12 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.jatinvats.spotted"
@@ -67,6 +72,21 @@
               }
             }
           ]
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Spotted uses the camera to recognise brands you point it at.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Spotted reads the photo you pick to recognise the brand.",
+          "cameraPermission": "Spotted uses the camera to recognise brands you point it at.",
+          "microphonePermission": false
         }
       ]
     ],

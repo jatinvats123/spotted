@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Text } from 'react-native'
 import {
   AddressPill,
@@ -15,6 +15,8 @@ import {
   Title,
 } from '@/components/spotted-ui'
 import { useSpottedTheme } from '@/constants/spotted-theme'
+import { useCollection } from '@/features/collection/collection-provider'
+import { addScanIfNew } from '@/features/collection/scan-dedupe'
 import { PriceChart } from '@/features/stock/price-chart'
 import { MIN_SOLANA_LIQUIDITY_USD, premiumPercent, recommend } from '@/features/stock/recommend'
 import { tradeHref } from '@/features/trade/trade-params'
@@ -84,8 +86,10 @@ function VersionCard({
 
 export default function StockScreen() {
   const router = useRouter()
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>()
   const [showOther, setShowOther] = useState(false)
+  const collection = useCollection()
+  const scanSaved = useRef(false)
   const stock = useQuery({
     queryKey: ['stock-detail', id],
     queryFn: ({ signal }) => getStock(id, signal),
@@ -105,6 +109,25 @@ export default function StockScreen() {
   const eligible = new Set(ranked.map(({ version }) => version.tokenId))
   const otherSolana = versions.filter((version) => version.solanaMint && !eligible.has(version.tokenId))
   const otherChains = versions.filter((version) => !version.solanaMint)
+
+  // A stock opened from a camera scan lands in the Collection once per screen mount.
+  useEffect(() => {
+    if (from !== 'scan' || scanSaved.current || !collection.ready || !data || !best) return
+    const version = best.version
+    if (!version.solanaMint) return
+    scanSaved.current = true
+    addScanIfNew(collection, {
+      kind: 'scan',
+      symbol: version.symbol,
+      name: version.name,
+      mint: version.solanaMint,
+      rwaId: version.rwaId,
+      company: data.company,
+      ticker: data.ticker,
+      issuer: version.issuer ?? undefined,
+      priceUsd: version.priceUsd,
+    })
+  }, [from, collection, data, best])
 
   function refresh() {
     void stock.refetch()
