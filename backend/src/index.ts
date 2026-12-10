@@ -4,6 +4,7 @@ import {
   optionalNotFound, poolsSchema, priceSchema, searchSchema, stockMarketsSchema, stockSchema, tokenSchema,
 } from './coingecko'
 import { normalizeOnchain, normalizeSearch } from './normalize'
+import { collection } from './collection'
 import { swap } from './swap'
 
 type Bindings = {
@@ -141,6 +142,7 @@ app.get('/v1/rwa/:id/chart', async (c) => {
 })
 
 app.route('/v1/swap', swap)
+app.route('/v1/collection', collection)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
