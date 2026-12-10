@@ -1,7 +1,9 @@
 import { Hono, type MiddlewareHandler } from 'hono'
 import { ApiError, chartSchema, createCoinGecko, searchSchema } from './coingecko'
 import { normalizeSearch } from './normalize'
+import { getStockCoins } from './stock-coins'
 import { tokenData } from './token-data'
+import { wallet } from './wallet'
 import { cacheControlFor } from './cache-control'
 import { collection } from './collection'
 import { buildStock, metadataTtl, params, stockId } from './stock'
@@ -79,6 +81,7 @@ app.route('/v1/swap', swap)
 app.route('/v1/collection', collection)
 app.route('/v1/vision', vision)
 app.route('/v1/onchain/token', tokenData)
+app.route('/v1/wallet', wallet)
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'This route was not found.' } }, 404))
 app.onError((error, c) => {
