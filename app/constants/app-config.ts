@@ -1,16 +1,18 @@
 import { DappIdentity } from '@solana-mobile/seeker-connect-react-native'
 import {
   createSolanaDevnet,
-  createSolanaLocalnet,
-  createSolanaTestnet,
+  createSolanaMainnet,
   SolanaCluster,
 } from '@wallet-ui/react-native-kit'
 
 export class AppConfig {
-  static identity: DappIdentity = { name: 'expo-kit-minimal', uri: 'https://expo-kit-minimal.example.com' }
+  static identity: DappIdentity = {
+    name: 'Spotted',
+    uri: process.env.EXPO_PUBLIC_APP_URI ?? 'https://spotted.example.com',
+    icon: process.env.EXPO_PUBLIC_APP_ICON ?? '/favicon.ico',
+  }
   static networks: SolanaCluster[] = [
-    createSolanaDevnet({ url: 'https://api.devnet.solana.com' }),
-    createSolanaLocalnet({ url: 'http://localhost:8899' }),
-    createSolanaTestnet({ url: 'https://api.testnet.solana.com' }),
+    createSolanaDevnet({ url: process.env.EXPO_PUBLIC_SOLANA_DEVNET_RPC_URL ?? 'https://api.devnet.solana.com' }),
+    createSolanaMainnet({ url: process.env.EXPO_PUBLIC_SOLANA_MAINNET_RPC_URL ?? 'https://api.mainnet-beta.solana.com' }),
   ]
 }
