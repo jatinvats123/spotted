@@ -1,0 +1,23 @@
+{
+  "data": {
+    "id": "a26bbbc8-8834-4e39-a09b-8ec4a1a3537c",
+    "type": "simple_token_price",
+    "attributes": {
+      "token_prices": {
+        "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "345.862432810566827193359323954"
+      },
+      "market_cap_usd": {
+        "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "55543384.84020474"
+      },
+      "h24_volume_usd": {
+        "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "3299049.2358198"
+      },
+      "h24_price_change_percentage": {
+        "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "-0.20500258007382807"
+      },
+      "total_reserve_in_usd": {
+        "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB": "2007391.70896128393225045136"
+      }
+    }
+  }
+}
