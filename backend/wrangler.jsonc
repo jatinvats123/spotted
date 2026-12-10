@@ -3,11 +3,17 @@
   "name": "spotted-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-10",
+  "vars": { "VISION_MODEL": "gemini-3.8-flash" },
   "ratelimits": [
     {
       "name": "REQUEST_LIMIT",
       "namespace_id": "1001",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "VISION_LIMIT",
+      "namespace_id": "1002",
+      "simple": { "limit": 10, "period": 60 }
     }
   ]
 }
