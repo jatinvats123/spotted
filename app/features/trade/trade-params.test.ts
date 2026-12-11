@@ -18,6 +18,11 @@ describe('trade params contract', () => {
     expect(parseTradeParams({ symbol: 'TSLAX' })).toBeNull()
   })
 
+  it('accepts a sell link with only the mint', () => {
+    expect(parseTradeParams({ mint, side: 'sell' })).toMatchObject({ mint, side: 'sell' })
+    expect(parseTradeParams({ mint })).toBeNull()
+  })
+
   it('ignores a non-positive usd amount', () => {
     expect(parseTradeParams({ mint, symbol: 'TSLAX', usd: '-3' })?.usd).toBeUndefined()
     expect(parseTradeParams({ mint, symbol: 'TSLAX', usd: 'abc' })?.usd).toBeUndefined()

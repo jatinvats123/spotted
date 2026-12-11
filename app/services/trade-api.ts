@@ -42,13 +42,13 @@ export interface SwapResult {
   totalOutputAmount: string | null
 }
 
+/** A buy is sized in USD; a sell (stock → USDC or SOL) by `amount`, the stock's raw base units. */
 export type QuoteInput = {
   inputMint: string
   outputMint: string
-  usd: number
   taker?: string
   slippageBps?: number
-}
+} & ({ usd: number; amount?: undefined } | { amount: string; usd?: undefined })
 
 const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://10.0.2.2:8787').replace(/\/+$/, '')
 
@@ -75,7 +75,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function getSwapQuote(input: QuoteInput, signal?: AbortSignal) {
-  const query = new URLSearchParams({ inputMint: input.inputMint, outputMint: input.outputMint, usd: String(input.usd) })
+  const query = new URLSearchParams({ inputMint: input.inputMint, outputMint: input.outputMint })
+  if (input.amount !== undefined) query.set('amount', input.amount)
+  else query.set('usd', String(input.usd))
   if (input.taker) query.set('taker', input.taker)
   if (input.slippageBps) query.set('slippageBps', String(input.slippageBps))
   return request<SwapQuote>('/v1/swap/quote?' + query.toString(), { signal })

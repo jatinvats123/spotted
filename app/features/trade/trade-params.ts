@@ -1,13 +1,10 @@
 import type { Href } from 'expo-router'
 
 /**
- * Hand-off contract between Phase 2 and Phase 3. Keep this shape stable.
- *
- * Phase 2 (stock "Which one should I buy?" screen) links to the trade screen with `tradeHref()`.
- * Phase 3 owns `app/trade.tsx` and everything under `features/trade/`, and reads params with `parseTradeParams()`.
+ * Route contract shared by the screens that open Trade.
  */
 export type TradeParams = {
-  /** Solana mint address of the token to buy, e.g. the TSLAx mint. */
+  /** Solana mint address of the token to trade, e.g. the TSLAx mint. */
   mint: string
   /** Token symbol as shown to the user, e.g. "TSLAX". */
   symbol: string
@@ -52,7 +49,8 @@ const mintPattern = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 export function parseTradeParams(raw: RawParams): TradeParams | null {
   const mint = first(raw.mint)
   const symbol = first(raw.symbol)
-  if (!mintPattern.test(mint) || !symbol) return null
+  const side = first(raw.side) === 'sell' ? 'sell' : undefined
+  if (!mintPattern.test(mint) || (!symbol && side !== 'sell')) return null
   const ref = Number(first(raw.ref))
   const usd = Number(first(raw.usd))
   return {
@@ -63,6 +61,6 @@ export function parseTradeParams(raw: RawParams): TradeParams | null {
     rwaId: first(raw.rwaId) || undefined,
     referencePriceUsd: first(raw.ref) && Number.isFinite(ref) && ref > 0 ? ref : undefined,
     usd: first(raw.usd) && Number.isFinite(usd) && usd > 0 ? usd : undefined,
-    side: first(raw.side) === 'sell' ? 'sell' : undefined,
+    side,
   }
 }
