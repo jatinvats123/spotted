@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { confidenceMeta, SCAN_LIMIT_MESSAGE, scanErrorMessage, stepsAfterIdentify } from './spot-logic'
+import { describe, expect, it, vi } from 'vitest'
+import { confidenceMeta, retryVisionPhoto, SCAN_LIMIT_MESSAGE, scanErrorMessage, stepsAfterIdentify } from './spot-logic'
+
+it('offers a same-photo retry for a vision busy response or a network error', () => {
+  const resend = vi.fn()
+  const preparedImage = '/9j/2Q=='
+  const retry = () => resend(preparedImage)
+  retryVisionPhoto({ code: 'vision_busy', status: 503 }, retry)?.()
+  retryVisionPhoto({ status: 0 }, retry)?.()
+  expect(resend.mock.calls).toEqual([[preparedImage], [preparedImage]])
+  expect(retryVisionPhoto({ status: 429 }, retry)).toBeUndefined()
+  expect(retryVisionPhoto({ code: 'vision_access', status: 503 }, retry)).toBeUndefined()
+})
 
 describe('confidenceMeta', () => {
   it('maps model confidence to a badge', () => {

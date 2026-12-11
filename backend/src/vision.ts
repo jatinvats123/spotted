@@ -96,40 +96,50 @@ export function parseGeminiResponse(body: unknown): Identification {
 
 const defaultModel = 'gemini-3.5-flash-lite'
 
+function recognitionBusy() {
+  return new ApiError(503, 'vision_busy', 'Photo recognition is busy. Try again in a moment.')
+}
+
 async function identifyPhoto(photo: z.infer<typeof requestSchema>, env: VisionBindings) {
-  if (!env.GEMINI_API_KEY) throw new ApiError(503, 'vision_unconfigured', 'Photo identification is temporarily unavailable.')
+  const apiKey = env.GEMINI_API_KEY
+  if (!apiKey) throw new ApiError(503, 'vision_unconfigured', 'Photo identification is temporarily unavailable.')
   const model = env.VISION_MODEL || defaultModel
-  let response: Response
-  try {
-    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      signal: AbortSignal.timeout(20_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [
-          { inlineData: { mimeType: photo.mediaType, data: photo.image } },
-          { text: 'Identify the main product or asset shown.' },
-        ] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseJsonSchema,
-          ...(model === defaultModel && { thinkingConfig: { thinkingLevel: 'MINIMAL' } }),
-        },
-      }),
-    })
-  } catch (error) {
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      throw new ApiError(504, 'vision_timeout', 'Photo identification took too long. Try again.')
-    }
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent'
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    contents: [{ role: 'user', parts: [
+      { inlineData: { mimeType: photo.mediaType, data: photo.image } },
+      { text: 'Identify the main product or asset shown.' },
+    ] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseJsonSchema,
+      ...(model === defaultModel && { thinkingConfig: { thinkingLevel: 'MINIMAL' } }),
+    },
+  })
+
+  const send = () => fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    signal: AbortSignal.timeout(20_000),
+    body,
+  })
+
+  const first = await send().catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'TimeoutError') return null
     throw new ApiError(502, 'vision_unavailable', 'Could not reach photo identification. Try again.')
+  })
+  if (!first || first.status === 429 || first.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    const retry = await send().catch(() => null)
+    if (!retry?.ok) throw recognitionBusy()
+    return parseGeminiResponse(await retry.json().catch(() => null))
   }
-  if (response.status === 429) throw new ApiError(503, 'vision_busy', 'Photo identification is busy. Try again shortly.')
-  if (response.status === 401 || response.status === 403 || response.status === 404) {
+  if (first.status === 401 || first.status === 403 || first.status === 404) {
     throw new ApiError(503, 'vision_access', 'Photo identification is temporarily unavailable.')
   }
-  if (!response.ok) throw new ApiError(502, 'vision_provider_error', 'Photo identification failed. Try another photo.')
-  return parseGeminiResponse(await response.json().catch(() => null))
+  if (!first.ok) throw new ApiError(502, 'vision_provider_error', 'Photo identification failed. Try another photo.')
+  return parseGeminiResponse(await first.json().catch(() => null))
 }
 
 function comparableName(value: string) {

@@ -210,7 +210,7 @@ const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://10.0.2.2:8787').re
 
 /** An API error that keeps the HTTP status, e.g. 429 for rate limits. */
 export class MarketError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message)
     this.name = 'MarketError'
   }
@@ -225,8 +225,8 @@ export async function marketRequest<T>(path: string, signal: AbortSignal, init?:
     throw new MarketError('Could not reach Spotted. Check your connection.', 0)
   }
   if (!response.ok) {
-    const responseBody: { error?: { message?: string } } | null = await response.json().catch(() => null)
-    throw new MarketError(responseBody?.error?.message ?? 'The request failed. Try again.', response.status)
+    const responseBody: { error?: { message?: string; code?: string } } | null = await response.json().catch(() => null)
+    throw new MarketError(responseBody?.error?.message ?? 'The request failed. Try again.', response.status, responseBody?.error?.code)
   }
   return response.json() as Promise<T>
 }

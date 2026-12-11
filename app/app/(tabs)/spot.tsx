@@ -16,13 +16,13 @@ import { queryKeys } from '@/features/data/query-keys'
 import { preparePhoto, type SpotPhoto } from '@/features/spot/photo'
 import { ResultSheet, type SheetContent } from '@/features/spot/result-sheet'
 import { ScanProgress } from '@/features/spot/scan-progress'
-import { INITIAL_STEPS, scanErrorMessage, type ScanSteps, stepsAfterIdentify } from '@/features/spot/spot-logic'
+import { INITIAL_STEPS, retryVisionPhoto, scanErrorMessage, type ScanSteps, stepsAfterIdentify } from '@/features/spot/spot-logic'
 import { Viewfinder, viewfinderBox } from '@/features/spot/viewfinder'
 import { tradeHref } from '@/features/trade/trade-params'
 import { getStock, getToken } from '@/services/market-api'
 import { identifyImage } from '@/services/vision-api'
 
-const SCAN_TIMEOUT_MS = 35_000
+const SCAN_TIMEOUT_MS = 50_000
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export default function SpotScreen() {
@@ -60,17 +60,20 @@ export default function SpotScreen() {
     active.current = null
   }, [focused])
 
-  async function scan(getPhoto: () => Promise<SpotPhoto | null>) {
+  async function scan(getPhoto: () => Promise<SpotPhoto | null>, preparedImage?: string) {
     if (active.current) return
     const request = new AbortController()
     active.current = request
     let timeout: ReturnType<typeof setTimeout> | undefined
+    let prepared: { shot: SpotPhoto; image: string } | undefined
     try {
       const shot = await getPhoto()
       if (!shot || request.signal.aborted) return
       setPhoto(shot)
+      setSheet(null)
       setSteps(INITIAL_STEPS)
-      const image = await preparePhoto(shot)
+      const image = preparedImage ?? await preparePhoto(shot)
+      prepared = { shot, image }
       if (request.signal.aborted) return
       timeout = setTimeout(() => request.abort(new Error('The scan took too long. Try again.')), SCAN_TIMEOUT_MS)
 
@@ -103,7 +106,9 @@ export default function SpotScreen() {
       if (request.signal.aborted && !(request.signal.reason instanceof Error)) return
       const reason = request.signal.aborted ? request.signal.reason : error
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined)
-      setSheet({ kind: 'error', message: scanErrorMessage(reason) })
+      const captured = prepared
+      const retry = captured && retryVisionPhoto(reason, () => { void scan(async () => captured.shot, captured.image) })
+      setSheet({ kind: 'error', message: scanErrorMessage(reason), retry })
     } finally {
       clearTimeout(timeout)
       if (active.current === request) active.current = null

@@ -12,6 +12,11 @@ export function confidenceMeta(confidence: Confidence | null | undefined): { lab
 export const SCAN_LIMIT_MESSAGE = 'You’ve reached the scan limit. Try again in a minute.'
 
 /** User-facing text for a failed scan; 429 gets the rate-limit message. */
+export function retryVisionPhoto(error: unknown, retry: () => void): (() => void) | undefined {
+  if (!error || typeof error !== 'object') return undefined
+  return (('status' in error && error.status === 0) || ('code' in error && error.code === 'vision_busy')) ? retry : undefined
+}
+
 export function scanErrorMessage(error: unknown): string {
   const status = error && typeof error === 'object' && 'status' in error ? (error as { status: unknown }).status : null
   if (status === 429) return SCAN_LIMIT_MESSAGE

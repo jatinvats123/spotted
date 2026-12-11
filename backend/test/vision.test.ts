@@ -93,6 +93,26 @@ describe('CoinGecko matching', () => {
 })
 
 describe('vision Worker route', () => {
+  it('retries Gemini once on 502 and returns the successful response', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(Response.json({ promptFeedback: { blockReason: 'SAFETY' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const response = await post(photo)
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[0]?.[1].body).toBe(fetchMock.mock.calls[1]?.[1].body)
+  })
+
+  it('returns vision_busy after both Gemini requests fail', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 502 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const response = await post(photo)
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({ error: { code: 'vision_busy', message: 'Photo recognition is busy. Try again in a moment.' } })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('applies the vision limit before contacting Gemini', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

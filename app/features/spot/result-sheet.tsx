@@ -17,7 +17,7 @@ import type { StockHit } from '@/services/market-api'
 import type { VisionResult } from '@/services/vision-api'
 import { confidenceMeta } from './spot-logic'
 
-export type SheetContent = { kind: 'result'; result: VisionResult } | { kind: 'error'; message: string }
+export type SheetContent = { kind: 'result'; result: VisionResult } | { kind: 'error'; message: string; retry?: () => void }
 
 const TIPS = ['Fill the frame with the logo', 'Use good light', 'One product at a time']
 
@@ -36,7 +36,7 @@ export function ResultSheet({ content, onClose }: { content: SheetContent | null
   return (
     <Sheet visible={content !== null} onClose={onClose}>
       <ScrollView style={{ maxHeight: height * 0.78 }} contentContainerStyle={{ gap: 16 }} showsVerticalScrollIndicator={false}>
-        {content?.kind === 'error' ? <ErrorContent message={content.message} onClose={onClose} /> : null}
+        {content?.kind === 'error' ? <ErrorContent message={content.message} retry={content.retry} onClose={onClose} /> : null}
         {content?.kind === 'result' ? (
           stockId ? (
             <StockContent
@@ -245,12 +245,12 @@ function NoMatch({ onClose }: { onClose: () => void }) {
   )
 }
 
-function ErrorContent({ message, onClose }: { message: string; onClose: () => void }) {
+function ErrorContent({ message, retry, onClose }: { message: string; retry?: () => void; onClose: () => void }) {
   const router = useRouter()
   return (
     <>
       <BodyStrong>{message}</BodyStrong>
-      <Button title="Try again" icon={RotateCcw} onPress={onClose} />
+      <Button title="Try again" icon={RotateCcw} onPress={retry ?? onClose} />
       <Button title="Search instead" variant="secondary" icon={Search} onPress={() => { onClose(); router.push('/search') }} />
     </>
   )
