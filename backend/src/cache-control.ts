@@ -9,6 +9,7 @@ export function cacheControlFor(path: string, status: number, query?: URLSearchP
   if (/^\/v1\/onchain\/token\/[^/]+\/holders$/.test(path)) return 'public, max-age=600'
   if (/^\/v1\/wallet\/[^/]+\/portfolio$/.test(path)) return 'public, max-age=60'
   if (path === '/v1/fx' || path === '/v1/fx/') return 'public, max-age=600'
+  if (path === '/v1/issuer' || path === '/v1/issuer/') return 'public, max-age=3600'
   if (path === '/v1/discover' || path === '/v1/discover/') return 'public, max-age=60'
   if (/^\/v1\/(stock|onchain|collection)\//.test(path)) return 'public, max-age=60, stale-while-revalidate=300'
   return 'no-store'

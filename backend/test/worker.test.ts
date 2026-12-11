@@ -32,6 +32,7 @@ describe('cacheControlFor', () => {
     expect(cacheControlFor('/v1/onchain/token/abc/holders', 200)).toBe('public, max-age=600')
     expect(cacheControlFor('/v1/wallet/abc/portfolio', 200)).toBe('public, max-age=60')
     expect(cacheControlFor('/v1/fx', 200)).toBe('public, max-age=600')
+    expect(cacheControlFor('/v1/issuer', 200)).toBe('public, max-age=3600')
     expect(cacheControlFor('/v1/discover', 200)).toBe('public, max-age=60')
     expect(cacheControlFor('/v1/wallet/abc/portfolio', 502)).toBe('no-store')
   })
