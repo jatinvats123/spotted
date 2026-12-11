@@ -47,7 +47,7 @@ function judge(brand, body) {
 async function identify(file) {
   const jpeg = await sharp(file)
     .rotate()
-    .resize({ width: 768, height: 768, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: 768, height: 768, fit: 'inside' })
     .jpeg({ quality: 70 })
     .toBuffer()
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -94,6 +94,8 @@ const runAt = new Date().toISOString()
 const single = rows.filter((r) => r.correct !== null)
 const right = single.filter((r) => r.correct).length
 const accuracy = single.length ? Math.round((right / single.length) * 1000) / 10 : 0
+const answered = single.filter((r) => r.status === 200).length
+const answeredAccuracy = answered ? Math.round((right / answered) * 1000) / 10 : null
 const latencies = rows.map((r) => r.ms).filter((ms) => typeof ms === 'number').sort((a, b) => a - b)
 const median = latencies.length
   ? latencies.length % 2
@@ -107,7 +109,7 @@ const lines = [
   '',
   `Run ${runAt} · model ${model} · ${rows.length} photos`,
   '',
-  'Each photo was resized to a 768 px long edge at JPEG quality 70 (as the app does) and sent to a local Worker (`POST /v1/vision/identify`). Correct = the matched company contains the expected company, a coin match with the expected symbol for crypto, or `kind: commodity` for gold. Photos named `multi-*` hold several brands and are not counted.',
+  'Each photo was resized to a 768 px long edge, encoded at JPEG quality 70 and sent to a local Worker (`POST /v1/vision/identify`). Correct = the matched company contains the expected company, a coin match with the expected symbol for crypto, or `kind: commodity` for gold. Photos named `multi-*` hold several brands and are not counted.',
   '',
   '| Photo | Expected | kind | company | ticker | match id | Correct? | ms |',
   '| --- | --- | --- | --- | --- | --- | --- | ---: |',
@@ -119,13 +121,16 @@ for (const r of rows) {
     const e = expectedFor(r.brand)
     return e.company ?? (e.coin ? 'coin ' + e.coin : 'commodity ' + e.commodity)
   })()
+  const kind = r.status === 200 ? id?.kind : ['HTTP ' + r.status, r.body?.error?.code].filter(Boolean).join(' · ')
   lines.push(
-    `| ${r.name} | ${cell(expected)} | ${r.status === 200 ? cell(id?.kind) : 'HTTP ' + r.status} | ${cell(id?.company)} | ${cell(id?.ticker ?? id?.cryptoSymbol)} | ${cell(match?.id)} | ${r.correct === null ? 'n/a' : r.correct ? 'Yes' : 'No'} | ${cell(r.ms)} |`,
+    `| ${r.name} | ${cell(expected)} | ${cell(kind)} | ${cell(id?.company)} | ${cell(id?.ticker ?? id?.cryptoSymbol)} | ${cell(match?.id)} | ${r.correct === null ? 'n/a' : r.correct ? 'Yes' : 'No'} | ${cell(r.ms)} |`,
   )
 }
 lines.push(
   '',
   `**Single-brand accuracy:** ${right}/${single.length} = ${accuracy}%`,
+  '',
+  `**Accuracy among HTTP 200 responses:** ${answeredAccuracy === null ? '—' : `${right}/${answered} = ${answeredAccuracy}%`}`,
   '',
   `**Median latency:** ${median === null ? '—' : median + ' ms'} (all ${latencies.length} requests, measured from this PC to the local Worker, including Gemini and CoinGecko calls)`,
   '',

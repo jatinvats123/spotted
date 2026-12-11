@@ -27,11 +27,12 @@ The coverage run in [Phase 2 notes](PHASE2_NOTES.md) recorded these IDs at `2026
 
 ## Vision evaluation
 
-The local Worker matched 11 of 12 single-brand photos at `2026-12-11T09:16:10.404Z`. Accuracy was 91.7%, including one HTTP 504, and median latency was 3,080 ms. This passed the 80% threshold on the first round. [Per-photo results and settings](VISION_EVAL.md)
+The initial round matched 11 of 12 single-brand photos. The final 15-photo run at `2026-12-11T09:42:22.589Z` matched 10 of 15 overall, with a 3,011 ms median. All ten successful responses matched their labels. Five upstream provider errors kept the final run below the end-to-end threshold. [Per-photo results and all three rounds](VISION_EVAL.md)
 
 ## Open issues
 
 - The GitHub repository is public. The authenticated CLI needs the `workflow` scope before it can push the CI definition.
 - The existing Phase 1 stock captures are empty and the Collection and Wallet captures are identical black frames. The Spot and Search captures were recovered.
+- Gemini provider errors intermittently interrupted photo identification during the expanded runs.
 
 The issuer route was missing from the initial production deployment. The approved Worker deployment restored it, and the xStocks profile returned HTTP 200 at `2026-12-11T09:18:32.880Z`.
