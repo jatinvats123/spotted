@@ -40,7 +40,7 @@ export default function StockScreen() {
 
   const stock = useStock(id)
   const data = stock.data
-  const { best, reasons } = useMemo(() => recommend(data?.versions ?? [], data?.referencePrice ?? null), [data])
+  const { best, reasons } = useMemo(() => recommend(data?.versions ?? [], data?.fair.referenceKind ?? null), [data])
   const bestVersion = best?.version ?? null
   const mint = bestVersion?.solanaMint ?? null
   const ohlcv = useTokenOhlcv(mint, range)

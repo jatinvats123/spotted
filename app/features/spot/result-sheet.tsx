@@ -71,7 +71,7 @@ function StockContent({ stockId, result, original, onPick, onClose }: {
   const collection = useCollection()
   const stock = useStock(stockId)
   const data = stock.data
-  const best = data ? recommend(data.versions, data.referencePrice).best?.version ?? null : null
+  const best = data ? recommend(data.versions, data.fair.referenceKind).best?.version ?? null : null
   const mint = best?.solanaMint ?? null
   const week = useTokenOhlcv(mint, '1W')
   const saved = useRef(false)
