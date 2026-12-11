@@ -201,11 +201,19 @@ export interface FxRates {
 
 const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://10.0.2.2:8787').replace(/\/+$/, '')
 
+/** An API error that keeps the HTTP status, e.g. 429 for rate limits. */
+export class MarketError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'MarketError'
+  }
+}
+
 export async function marketRequest<T>(path: string, signal: AbortSignal, init?: RequestInit): Promise<T> {
   const response = await fetch(base + path, { ...init, signal })
   if (!response.ok) {
     const responseBody: { error?: { message?: string } } | null = await response.json().catch(() => null)
-    throw new Error(responseBody?.error?.message ?? 'The request failed. Try again.')
+    throw new MarketError(responseBody?.error?.message ?? 'The request failed. Try again.', response.status)
   }
   return response.json() as Promise<T>
 }

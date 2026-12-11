@@ -19,6 +19,8 @@ export type TradeParams = {
   rwaId?: string
   /** Reference price of the underlying in USD, used to show premium/discount at execution time. */
   referencePriceUsd?: number
+  /** Pre-filled buy amount in USD, e.g. 5 from the Spot result sheet. */
+  usd?: number
 }
 
 type RawParams = Record<string, string | string[] | undefined>
@@ -33,6 +35,7 @@ export function tradeHref(params: TradeParams): Href {
       issuer: params.issuer ?? '',
       rwaId: params.rwaId ?? '',
       ref: params.referencePriceUsd == null ? '' : String(params.referencePriceUsd),
+      usd: params.usd == null ? '' : String(params.usd),
     },
   }
 }
@@ -48,6 +51,7 @@ export function parseTradeParams(raw: RawParams): TradeParams | null {
   const symbol = first(raw.symbol)
   if (!mintPattern.test(mint) || !symbol) return null
   const ref = Number(first(raw.ref))
+  const usd = Number(first(raw.usd))
   return {
     mint,
     symbol,
@@ -55,5 +59,6 @@ export function parseTradeParams(raw: RawParams): TradeParams | null {
     issuer: first(raw.issuer) || undefined,
     rwaId: first(raw.rwaId) || undefined,
     referencePriceUsd: first(raw.ref) && Number.isFinite(ref) && ref > 0 ? ref : undefined,
+    usd: first(raw.usd) && Number.isFinite(usd) && usd > 0 ? usd : undefined,
   }
 }

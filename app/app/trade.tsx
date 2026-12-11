@@ -94,7 +94,7 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
   const devnet = wallet.chain === 'solana:devnet'
   const owner = wallet.account?.address
 
-  const [usdText, setUsdText] = useState('5')
+  const [usdText, setUsdText] = useState(() => (params.usd ? String(params.usd) : '5'))
   const [payWith, setPayWith] = useState<PayToken['symbol']>('USDC')
   const [slippageBps, setSlippageBps] = useState<number>(50)
   const [stage, setStage] = useState<Stage>('idle')

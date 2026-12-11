@@ -5,13 +5,15 @@ import { formatUsd } from './format'
 
 /** A tabular price that briefly flashes green or red when it changes. */
 export function PriceText({
-  value, size = 'title', currency = 'USD', flash = true, muted = false,
+  value, size = 'title', currency = 'USD', flash = true, muted = false, format,
 }: {
   value: number | null
   size?: 'display' | 'h1' | 'h2' | 'title' | 'body'
   currency?: string
   flash?: boolean
   muted?: boolean
+  /** Custom formatter, e.g. `useMoney().format` for the user's currency. */
+  format?: (value: number | null) => string
 }) {
   const { colors, type } = useTheme()
   const base = muted ? colors.muted : colors.text
@@ -31,7 +33,7 @@ export function PriceText({
   const animated = useAnimatedStyle(() => ({ color: interpolateColor(progress.value, [0, 1], [base, target.value]) }))
   return (
     <Animated.Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[type[size], tabular, { color: base }, animated]}>
-      {formatUsd(value, currency)}
+      {format ? format(value) : formatUsd(value, currency)}
     </Animated.Text>
   )
 }

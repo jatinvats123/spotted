@@ -5,11 +5,11 @@ const mint = 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB'
 
 describe('trade params contract', () => {
   it('round-trips through tradeHref', () => {
-    const href = tradeHref({ mint, symbol: 'TSLAX', name: 'Tesla xStock', issuer: 'xStocks', rwaId: 'tesla', referencePriceUsd: 352.29 })
+    const href = tradeHref({ mint, symbol: 'TSLAX', name: 'Tesla xStock', issuer: 'xStocks', rwaId: 'tesla', referencePriceUsd: 352.29, usd: 5 })
     if (typeof href === 'string') throw new Error('expected an object href')
     expect(href.pathname).toBe('/trade')
     expect(parseTradeParams(href.params as Record<string, string>)).toEqual({
-      mint, symbol: 'TSLAX', name: 'Tesla xStock', issuer: 'xStocks', rwaId: 'tesla', referencePriceUsd: 352.29,
+      mint, symbol: 'TSLAX', name: 'Tesla xStock', issuer: 'xStocks', rwaId: 'tesla', referencePriceUsd: 352.29, usd: 5,
     })
   })
 
@@ -18,9 +18,14 @@ describe('trade params contract', () => {
     expect(parseTradeParams({ symbol: 'TSLAX' })).toBeNull()
   })
 
+  it('ignores a non-positive usd amount', () => {
+    expect(parseTradeParams({ mint, symbol: 'TSLAX', usd: '-3' })?.usd).toBeUndefined()
+    expect(parseTradeParams({ mint, symbol: 'TSLAX', usd: 'abc' })?.usd).toBeUndefined()
+  })
+
   it('drops empty optional fields', () => {
     expect(parseTradeParams({ mint, symbol: 'TSLAX', issuer: '', rwaId: '', ref: '' })).toEqual({
-      mint, symbol: 'TSLAX', name: 'TSLAX', issuer: undefined, rwaId: undefined, referencePriceUsd: undefined,
+      mint, symbol: 'TSLAX', name: 'TSLAX', issuer: undefined, rwaId: undefined, referencePriceUsd: undefined, usd: undefined,
     })
   })
 })
