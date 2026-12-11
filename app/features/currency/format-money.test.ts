@@ -28,6 +28,9 @@ describe('formatMoney', () => {
     expect(formatMoney(12.4, 'USD', 1, { signed: true })).toBe('+$12.40')
     expect(formatMoney(1_902_368, 'USD', 1, { compact: true })).toBe('$1.9M')
     expect(formatMoney(999, 'USD', 1, { compact: true })).toBe('$999.00')
+    expect(formatMoney(9_837_028.34, 'USD', 1, { compact: true })).toBe('$9.84M')
+    expect(formatMoney(-12_500, 'USD', 1, { compact: true })).toBe('−$12.5K')
+    expect(formatMoney(2_000_000, 'EUR', 1, { compact: true }, 'de-DE')).toBe('2M\u00a0€')
   })
 
   it('shows a dash for missing values or rates', () => {

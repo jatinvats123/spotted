@@ -34,6 +34,7 @@ export function isSupportedCurrency(code: string | null | undefined): code is Cu
 export const ZERO_DECIMAL = new Set<string>(['JPY', 'KRW', 'IDR', 'VND'])
 
 const MINUS = '−'
+const COMPACT_STEPS: [number, string][] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]
 
 export type MoneyOptions = {
   /** $1.9M style, for liquidity and volume. */
@@ -53,8 +54,14 @@ export function formatMoney(usd: number | null | undefined, code: string, rate: 
   const value = usd * rate
   const absUsd = Math.abs(usd)
   let format: Intl.NumberFormatOptions
-  if (options.compact && Math.abs(value) >= 1000) {
-    format = { style: 'currency', currency: code, notation: 'compact', maximumFractionDigits: 2 }
+  // Hermes ignores `notation: 'compact'` together with `style: 'currency'`, so compact amounts are scaled by hand.
+  let scaled = Math.abs(value)
+  let suffix = ''
+  if (options.compact && scaled >= 1000) {
+    const step = COMPACT_STEPS.find(([size]) => scaled >= size)!
+    scaled = scaled / step[0]
+    suffix = step[1]
+    format = { style: 'currency', currency: code, minimumFractionDigits: 0, maximumFractionDigits: 2 }
   } else if (absUsd >= 1 || usd === 0 || options.cents) {
     const digits = ZERO_DECIMAL.has(code) ? 0 : 2
     format = { style: 'currency', currency: code, minimumFractionDigits: digits, maximumFractionDigits: digits }
@@ -63,10 +70,12 @@ export function formatMoney(usd: number | null | undefined, code: string, rate: 
   }
   let text: string
   try {
-    text = new Intl.NumberFormat(locale, format).format(Math.abs(value))
+    text = new Intl.NumberFormat(locale, format).format(scaled)
   } catch {
-    text = new Intl.NumberFormat('en-US', format).format(Math.abs(value))
+    text = new Intl.NumberFormat('en-US', format).format(scaled)
   }
+  // The suffix goes right after the last digit, so "$1.9M" and "1,9M €" both read correctly.
+  if (suffix) text = text.replace(/(\d)(?!.*\d)/, `$1${suffix}`)
   if (value < 0 && Number(Math.abs(value).toPrecision(6)) !== 0) return MINUS + text
   if (options.signed && value > 0) return '+' + text
   return text

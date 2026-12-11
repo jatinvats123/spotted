@@ -4,6 +4,7 @@ import {
   type ChartRange, getDiscover, getFx, getIssuer, getPortfolio, getStock, getStockChart, getToken, getTokenActivity, getTokenHolders,
   getTokenOhlcv,
 } from '@/services/market-api'
+import { discoverRefetchInterval } from '@/features/discover/discover-logic'
 import { queryKeys } from './query-keys'
 
 export { queryKeys }
@@ -75,7 +76,7 @@ export function useDiscover() {
     queryKey: queryKeys.discover(),
     queryFn: ({ signal }) => getDiscover(signal),
     staleTime: MINUTE,
-    refetchInterval: focused ? MINUTE : false,
+    refetchInterval: (query) => discoverRefetchInterval(query.state.data?.catalogPending === true, query.state.dataUpdateCount, focused ? MINUTE : false),
   })
 }
 
