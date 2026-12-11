@@ -31,8 +31,8 @@ const root = path.join(__dirname, '..')
 /**
  * Demo code, relative to the project root. Directories are deleted whole.
  *
- * `features` goes entirely: the account screens are a demo, and so is the network switcher, because
- * `SeekerWalletProvider` takes a single cluster and the app config holds one after the reset.
+ * Remove Spotted's routes, services and feature code as units so a reset leaves no route importing
+ * removed code. The reset keeps one cluster and rewrites its layout and styles.
  *
  * `components` goes the same way and is rebuilt from `writtenPaths` below, rather than naming the
  * demo's own components here. Everything in it exists to serve the demo screens except the providers,
@@ -45,7 +45,7 @@ const root = path.join(__dirname, '..')
  *
  * `scripts` holds this file, so it goes last.
  */
-const deletedPaths = ['components', 'e2e', 'features', 'test', 'utils', 'scripts']
+const deletedPaths = ['app', 'components', 'constants', 'e2e', 'features', 'services', 'test', 'utils', 'scripts']
 
 /**
  * Files the reset writes, overwriting the demo versions where they exist.
@@ -55,9 +55,11 @@ const deletedPaths = ['components', 'e2e', 'features', 'test', 'utils', 'scripts
  */
 const writtenPaths = [
   'constants/app-config.ts',
+  'constants/app-styles.ts',
   'components/app-providers.tsx',
   'components/app-providers.test.tsx',
   'components/seeker-wallet-provider.tsx',
+  'app/_layout.tsx',
   'app/index.tsx',
   'README.md',
 ]
@@ -118,6 +120,27 @@ describe('AppProviders', () => {
 
     expect(screen.getByText('ready')).toBeTruthy()
   })
+})
+`
+
+const layoutContent = `import { Stack } from 'expo-router'
+import { AppProviders } from '@/components/app-providers'
+
+export default function RootLayout() {
+  return (
+    <AppProviders>
+      <Stack />
+    </AppProviders>
+  )
+}
+`
+
+const appStylesContent = `import { StyleSheet } from 'react-native'
+
+export const appStyles = StyleSheet.create({
+  screen: { flex: 1, padding: 24 },
+  stack: { gap: 12 },
+  title: { fontSize: 24, fontWeight: 'bold' },
 })
 `
 
@@ -220,9 +243,14 @@ async function main() {
   console.log()
 
   const seekerWalletProvider = await fs.readFile(path.join(root, 'components/seeker-wallet-provider.tsx'), 'utf8')
+  const appConfig = await formatAppConfig(appConfigContent(await readNetwork(pkg)))
 
   for (const target of present) {
-    await fs.rm(path.join(root, target), { force: true, recursive: true })
+    const directory = path.resolve(root, target)
+    if (path.dirname(directory) !== root) {
+      throw new Error(`Reset target is outside the project: ${target}`)
+    }
+    await fs.rm(directory, { force: true, recursive: true })
     console.log(`❌ ${target} deleted.`)
   }
 
@@ -230,10 +258,12 @@ async function main() {
 
   await writePackageJson(pkg)
 
-  await write('constants/app-config.ts', appConfigContent(await readNetwork(pkg)))
+  await write('constants/app-config.ts', appConfig)
+  await write('constants/app-styles.ts', appStylesContent)
   await write('components/app-providers.tsx', appProvidersContent)
   await write('components/app-providers.test.tsx', appProvidersTestContent)
   await write('components/seeker-wallet-provider.tsx', seekerWalletProvider)
+  await write('app/_layout.tsx', layoutContent)
   await write('app/index.tsx', indexContent)
   await write('README.md', readmeContent({ name: pkg.name ?? path.basename(root), pm }))
 
@@ -245,6 +275,20 @@ async function main() {
   3. Reach for the wallet with \`useSeekerWallet()\`, and change the cluster in
      constants/app-config.ts.
 `)
+}
+
+/** Format carried-over config expressions when the project's development dependencies are installed. */
+async function formatAppConfig(contents) {
+  let formatter
+  try {
+    formatter = require.resolve('prettier')
+  } catch (error) {
+    if (error.code === 'MODULE_NOT_FOUND') return contents
+    throw error
+  }
+  const prettier = require(formatter)
+  const filepath = path.join(root, 'constants/app-config.ts')
+  return prettier.format(contents, { ...(await prettier.resolveConfig(filepath)), filepath })
 }
 
 async function write(target, contents) {
@@ -330,7 +374,7 @@ async function confirm(targets) {
   }
 
   console.log(
-    '\nKept: the crypto polyfill, the app styles, the layout and the Expo config. The app config keeps' +
+    '\nKept: the crypto polyfill and the Expo config. The app config keeps' +
       '\nits identity and its first network, which becomes the single cluster the app talks to.\n',
   )
 

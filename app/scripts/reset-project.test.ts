@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -10,9 +9,10 @@ const run = promisify(execFile)
 
 /** The real project, which the tests copy rather than reset. */
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
+const fixtureRoot = path.join(projectRoot, '.expo')
 
 /** Copying the whole project is pointless and slow — skip what a reset never looks at. */
-const skipped = new Set(['.expo', 'android', 'coverage', 'dist', 'ios', 'node_modules'])
+const skipped = new Set(['.env', '.expo', 'android', 'coverage', 'dist', 'ios', 'node_modules'])
 
 /**
  * Lockfiles are left out so the package manager tests start from a known state. CI installs the
@@ -24,33 +24,34 @@ const lockfiles = new Set(['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-l
 let tmp: string
 
 beforeEach(async () => {
-  tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'reset-project-'))
+  await fs.mkdir(fixtureRoot, { recursive: true })
+  tmp = await fs.mkdtemp(path.join(fixtureRoot, 'reset-project-'))
 })
 
 afterEach(async () => {
-  await fs.rm(tmp, { force: true, recursive: true })
+  const directory = path.resolve(tmp)
+  if (path.dirname(directory) !== fixtureRoot || !path.basename(directory).startsWith('reset-project-')) {
+    throw new Error('Unsafe reset-project fixture path')
+  }
+  await fs.rm(directory, { force: true, recursive: true })
 })
 
 /**
- * A throwaway copy of the project, safe to reset.
- *
- * `node_modules` is symlinked rather than copied, which costs nothing and lets the copy run the
- * project's own tsc, prettier and vitest. `fs.rm` unlinks the symlink instead of following it, so the
- * cleanup cannot reach the real directory.
+ * A disposable copy under the app's ignored .expo directory. Node resolves dependencies
+ * from the parent app, so the copy needs no dependency links or installation.
  */
 async function copyProject(name = 'app') {
   const dest = path.join(tmp, name)
+  const copyable = (source: string) => {
+    const basename = path.basename(source)
+    return !skipped.has(basename) && !lockfiles.has(basename)
+  }
 
-  await fs.cp(projectRoot, dest, {
-    filter: (src) => {
-      const name = path.basename(src)
-
-      return !skipped.has(name) && !lockfiles.has(name)
-    },
-    recursive: true,
-  })
-
-  await fs.symlink(path.join(projectRoot, 'node_modules'), path.join(dest, 'node_modules'), 'dir')
+  await fs.mkdir(dest)
+  // Copy the entries individually so the ignored .expo tree is never a source.
+  for (const entry of (await fs.readdir(projectRoot)).filter(copyable)) {
+    await fs.cp(path.join(projectRoot, entry), path.join(dest, entry), { filter: copyable, recursive: true })
+  }
 
   return dest
 }
@@ -67,7 +68,7 @@ const toolPackages: Record<string, string> = { prettier: 'prettier', tsc: 'types
  * a shell — so going through them would make these tests Linux and macOS only.
  */
 async function runTool(project: string, tool: string, args: string[]) {
-  const pkgDir = path.join(project, 'node_modules', toolPackages[tool])
+  const pkgDir = path.join(projectRoot, 'node_modules', toolPackages[tool])
   const { bin } = JSON.parse(await fs.readFile(path.join(pkgDir, 'package.json'), 'utf8'))
   const entrypoint = typeof bin === 'string' ? bin : bin[tool]
 
@@ -79,9 +80,13 @@ async function runTool(project: string, tool: string, args: string[]) {
  * must work off its own location rather than the working directory.
  */
 function reset(project: string, { args = ['--yes'], cwd = tmp, env = {}, stdin = '' } = {}) {
+  const inherited = { ...process.env }
+  for (const key of Object.keys(inherited)) {
+    if (key.toLowerCase() === 'npm_config_user_agent') delete inherited[key]
+  }
   const child = run('node', [path.join(project, 'scripts/reset-project.js'), ...args], {
     cwd,
-    env: { ...process.env, npm_config_user_agent: '', ...env },
+    env: { ...inherited, ...env },
   })
 
   child.child.stdin?.end(stdin)
@@ -110,11 +115,15 @@ describe('reset-project', () => {
       await reset(project)
 
       const gone = [
+        'app/(tabs)',
+        'app/trade.tsx',
         'components/app-action-button.tsx',
         'components/app-status.tsx',
+        'constants/spotted-theme.ts',
         'e2e',
         'features',
         'scripts',
+        'services',
         'test',
         'utils',
       ]
@@ -134,6 +143,8 @@ describe('reset-project', () => {
       for (const target of kept) {
         expect(await exists(path.join(project, target)), `${target} should be kept`).toBe(true)
       }
+      expect((await fs.readdir(path.join(project, 'app'))).sort()).toEqual(['_layout.tsx', 'index.tsx'])
+      expect(await fs.readFile(path.join(project, 'app/_layout.tsx'), 'utf8')).toContain('<AppProviders>')
     })
 
     it('drops the network switcher and hardcodes the cluster', async () => {
@@ -279,7 +290,7 @@ describe('reset-project', () => {
 
       await reset(project)
 
-      await runTool(project, 'prettier', ['--check', '.'])
+      await runTool(project, 'prettier', ['--check', '.', '--end-of-line', 'auto'])
     })
 
     it('passes its own test suite', { timeout: 180_000 }, async () => {
@@ -356,7 +367,7 @@ describe('reset-project', () => {
 
       const { stdout } = await reset(project, { args: [], stdin: 'n\n' })
 
-      for (const target of ['features', 'test', 'utils', 'scripts']) {
+      for (const target of ['app', 'features', 'services', 'test', 'utils', 'scripts']) {
         expect(stdout, `${target} should be listed as deleted`).toMatch(
           new RegExp(`Deleted:[\\s\\S]*^ {2}${target}$`, 'm'),
         )
