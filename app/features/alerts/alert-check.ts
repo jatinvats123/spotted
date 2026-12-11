@@ -3,7 +3,15 @@ import type { LivePrices, SpotRecord } from '@/features/collection/types'
 
 export const ALERT_THRESHOLDS = [5, 10] as const
 
-export type AlertNotice = { spotId: string; direction: 'up' | 'down'; title: string; body: string; rwaId?: string }
+export type AlertNotice = {
+  spotId: string
+  mint: string
+  symbol: string
+  direction: 'up' | 'down'
+  title: string
+  body: string
+  rwaId?: string
+}
 
 export type AlertCheckDeps = {
   load: () => Promise<SpotRecord[]>
@@ -14,16 +22,19 @@ export type AlertCheckDeps = {
 }
 
 const usd = (value: number) => '$' + value.toLocaleString('en-US', { maximumFractionDigits: value >= 100 ? 2 : 4 })
+const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 
 export function buildNotice(spot: SpotRecord, nowPriceUsd: number, direction: 'up' | 'down'): AlertNotice {
   const change = changeSince(spot.priceUsd, nowPriceUsd)
   const verb = direction === 'up' ? 'up' : 'down'
   return {
     spotId: spot.id,
+    mint: spot.mint,
+    symbol: spot.symbol,
     direction,
     rwaId: spot.rwaId,
     title: `${spot.symbol} is ${verb} ${formatPct(change === null ? null : Math.abs(change)).replace('+', '')} since you spotted it`,
-    body: `Spotted at ${spot.priceUsd === null ? 'n/a' : usd(spot.priceUsd)}, now ${usd(nowPriceUsd)}.`,
+    body: `Now ${usd(nowPriceUsd)} · spotted at ${spot.priceUsd === null ? '—' : usd(spot.priceUsd)} on ${dateLabel.format(spot.ts)}. Data by CoinGecko.`,
   }
 }
 

@@ -39,8 +39,8 @@ describe('runAlertCheck', () => {
 
 describe('buildNotice', () => {
   it('describes a drop', () => {
-    const notice = buildNotice(spot({}), 90, 'down')
+    const notice = buildNotice(spot({ ts: new Date(2026, 11, 11, 12).getTime() }), 90, 'down')
     expect(notice.title).toBe('TSLAx is down 10.0% since you spotted it')
-    expect(notice.body).toBe('Spotted at $100, now $90.')
+    expect(notice.body).toBe('Now $90 · spotted at $100 on Dec 11. Data by CoinGecko.')
   })
 })

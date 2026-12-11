@@ -5,14 +5,14 @@ import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
 import { Check, Droplets, ExternalLink, LogOut, PenLine, Send } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
-import { AppState, Linking, ScrollView, View } from 'react-native'
+import { AppState, Linking, ScrollView, Switch, View } from 'react-native'
 import {
   AppHeader, Attribution, Avatar, Badge, Body, Button, Caption, Card, CopyField, Disclosure, H2,
   Label, ListRow, Notice, Screen, Segmented, Sheet, useToast,
 } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
-import { enableAlerts } from '@/features/alerts/alerts-native'
+import { digestEnabled, enableAlerts, sendTestNotifications, setDigestEnabled } from '@/features/alerts/alerts-native'
 import { useMoney } from '@/features/currency/currency'
 import { SUPPORTED_CURRENCIES } from '@/features/currency/format-money'
 import { useNetwork } from '@/features/network/use-network'
@@ -51,6 +51,7 @@ export default function ProfileScreen() {
   const [transaction, setTransaction] = useState<string>()
   const [currencyOpen, setCurrencyOpen] = useState(false)
   const [alerts, setAlerts] = useState<Notifications.NotificationPermissionsStatus>()
+  const [digest, setDigest] = useState<boolean>()
   const devnet = wallet.chain === 'solana:devnet'
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function ProfileScreen() {
       void Notifications.getPermissionsAsync().then(setAlerts).catch(() => undefined)
     }
     refreshPermission()
+    void digestEnabled().then(setDigest).catch(() => setDigest(true))
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') refreshPermission()
     })
@@ -170,6 +172,16 @@ export default function ProfileScreen() {
           right={alerts && !alerts.granted
             ? <Button title="Turn on" size="md" variant="secondary" onPress={() => void turnOnAlerts()} />
             : undefined} />
+        <ListRow title="Market-open digest" subtitle={alerts?.granted ? undefined : 'Turn on price alerts to receive it'}
+          right={<Switch accessibilityLabel="Market-open digest" value={!!alerts?.granted && digest === true}
+            disabled={!alerts?.granted || digest === undefined} trackColor={{ true: colors.accent }}
+            onValueChange={(enabled) => {
+              setDigest(enabled)
+              void setDigestEnabled(enabled).catch(() => {
+                setDigest(!enabled)
+                toast.show('Could not save the digest setting.', 'error')
+              })
+            }} />} />
         <Label muted>Network</Label>
         <Segmented label="Network" disabled={busy} value={network.chain}
           onChange={(id) => {
@@ -200,9 +212,12 @@ export default function ProfileScreen() {
         <ListRow title="Source code" chevron onPress={() => openLink(SOURCE_URL)} />
       </Card>
 
-      {devnet ? (
+      {devnet || __DEV__ ? (
         <Card>
           <Disclosure title="Developer tools">
+            {__DEV__ ? <Button variant="secondary" title="Send test notifications" disabled={busy}
+              onPress={() => void run(sendTestNotifications)} /> : null}
+            {devnet ? <>
             <Caption muted>Devnet SOL is free test money for paying network fees.</Caption>
             <Button variant="secondary" title="Request devnet airdrop" icon={Droplets} disabled={busy || !wallet.account} onPress={() => { void run(async () => {
               const address = wallet.account?.address
@@ -219,6 +234,7 @@ export default function ProfileScreen() {
             {transaction ? <Button variant="ghost" size="md" title="View devnet transaction" icon={ExternalLink} onPress={() => {
               void Linking.openURL(network.getExplorerUrl('tx/' + transaction)).catch(() => undefined)
             }} /> : null}
+            </> : null}
           </Disclosure>
         </Card>
       ) : null}
