@@ -6,24 +6,29 @@ import { type Href, useIsFocused, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Camera, Images, Search, Settings, Zap, ZapOff } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Body, Button, Card, H2, IconButton, PressableScale, TokenLogo } from '@/components/ui'
 import { useTheme, withAlpha } from '@/constants/spotted-theme'
 import { useCollection } from '@/features/collection/collection-provider'
+import { addRecognizedScans } from '@/features/collection/scan-dedupe'
+import type { NewSpot } from '@/features/collection/types'
 import { queryKeys } from '@/features/data/query-keys'
-import { preparePhoto, type SpotPhoto } from '@/features/spot/photo'
+import { MultiBrandOverlay } from '@/features/spot/multi-brand-overlay'
+import { preparePhoto, type PreparedPhoto, type SpotPhoto } from '@/features/spot/photo'
 import { ResultSheet, type SheetContent } from '@/features/spot/result-sheet'
 import { ScanProgress } from '@/features/spot/scan-progress'
 import { INITIAL_STEPS, retryVisionPhoto, scanErrorMessage, type ScanSteps, stepsAfterIdentify } from '@/features/spot/spot-logic'
 import { Viewfinder, viewfinderBox } from '@/features/spot/viewfinder'
+import { recommend } from '@/features/stock/recommend'
 import { tradeHref } from '@/features/trade/trade-params'
 import { getStock, getToken } from '@/services/market-api'
-import { identifyImage } from '@/services/vision-api'
+import { identifyImage, type VisionDetection, type VisionResult } from '@/services/vision-api'
 
 const SCAN_TIMEOUT_MS = 50_000
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+type MultiResult = { items: VisionDetection[]; spots: (NewSpot & { rwaId: string })[] }
 
 export default function SpotScreen() {
   const router = useRouter()
@@ -32,6 +37,7 @@ export default function SpotScreen() {
   const collection = useCollection()
   const insets = useSafeAreaInsets()
   const { colors, space, type } = useTheme()
+  const { width } = useWindowDimensions()
   const camera = useRef<CameraView>(null)
   const active = useRef<AbortController | null>(null)
   const [permission, requestPermission] = useCameraPermissions()
@@ -43,6 +49,8 @@ export default function SpotScreen() {
   const [picked, setPicked] = useState<string | null>(null)
   const [steps, setSteps] = useState<ScanSteps>(INITIAL_STEPS)
   const [sheet, setSheet] = useState<SheetContent | null>(null)
+  const [multiResult, setMultiResult] = useState<MultiResult | null>(null)
+  const savedMulti = useRef<MultiResult | null>(null)
   const [focusedBefore, setFocusedBefore] = useState(focused)
 
   // Leaving the tab resets the camera UI (state adjusted during render) and aborts a scan in flight (effect).
@@ -50,6 +58,8 @@ export default function SpotScreen() {
     setFocusedBefore(focused)
     if (!focused) {
       setPhoto(null)
+      setSheet(null)
+      setMultiResult(null)
       setCameraReady(false)
       setTorch(false)
     }
@@ -59,55 +69,85 @@ export default function SpotScreen() {
     active.current?.abort()
     active.current = null
   }, [focused])
+  useEffect(() => {
+    if (!multiResult || !collection.ready || savedMulti.current === multiResult) return
+    savedMulti.current = multiResult
+    addRecognizedScans(collection, multiResult.spots)
+  }, [collection, multiResult])
 
-  async function scan(getPhoto: () => Promise<SpotPhoto | null>, preparedImage?: string) {
+  async function loadScannedAsset(result: VisionResult) {
+    const match = result.match
+    if (match?.type === 'stock') {
+      const stock = await queryClient.fetchQuery({
+        queryKey: queryKeys.stock(match.id), queryFn: ({ signal }) => getStock(match.id, signal), staleTime: 30_000,
+      }).catch(() => null)
+      const best = stock ? recommend(stock.versions, stock.fair.referenceKind).best?.version : null
+      const company = stock?.company ?? match.company
+      const ticker = stock?.ticker ?? match.ticker
+      const spot: NewSpot & { rwaId: string } = {
+        kind: 'scan', company, ticker, rwaId: match.id, symbol: best?.symbol ?? ticker, name: best?.name ?? company,
+        mint: best?.solanaMint ?? null, issuer: best?.issuer ?? undefined, priceUsd: best?.priceUsd ?? null,
+      }
+      return spot
+    }
+    if (match?.type === 'coin' && match.solanaMint) {
+      const mint = match.solanaMint
+      await queryClient.fetchQuery({ queryKey: queryKeys.token(mint), queryFn: ({ signal }) => getToken(mint, signal), staleTime: 30_000 }).catch(() => null)
+    }
+    return null
+  }
+
+  async function scan(getPhoto: () => Promise<SpotPhoto | null>, preparedPhoto?: PreparedPhoto) {
     if (active.current) return
     const request = new AbortController()
     active.current = request
     let timeout: ReturnType<typeof setTimeout> | undefined
-    let prepared: { shot: SpotPhoto; image: string } | undefined
+    let prepared: { shot: SpotPhoto; payload: PreparedPhoto } | undefined
     try {
       const shot = await getPhoto()
       if (!shot || request.signal.aborted) return
       setPhoto(shot)
       setSheet(null)
+      setMultiResult(null)
       setSteps(INITIAL_STEPS)
-      const image = preparedImage ?? await preparePhoto(shot)
-      prepared = { shot, image }
+      const payload = preparedPhoto ?? await preparePhoto(shot)
+      prepared = { shot, payload }
       if (request.signal.aborted) return
       timeout = setTimeout(() => request.abort(new Error('The scan took too long. Try again.')), SCAN_TIMEOUT_MS)
 
       // Step 1: the vision call.
-      const result = await identifyImage(image, request.signal)
+      const result = await identifyImage(payload.image, request.signal)
       if (request.signal.aborted) return
-      const match = result.match
-      setSteps({ identify: 'done', match: match ? 'active' : 'skipped', liquidity: match ? 'waiting' : 'skipped' })
+      const items = result.items?.length && result.items.length > 1 ? result.items : null
+      const matches = items ?? [result]
+      const hasMatch = matches.some((item) => item.match)
+      setSteps({ identify: 'done', match: hasMatch ? 'active' : 'skipped', liquidity: hasMatch ? 'waiting' : 'skipped' })
       // Step 2 comes from the same response; shown 200 ms later only so it can be read.
       await wait(200)
       if (request.signal.aborted) return
-      setSteps(stepsAfterIdentify(!!match))
+      setSteps(stepsAfterIdentify(hasMatch))
 
       // Step 3: the stock (or token) data the sheet needs.
-      if (match?.type === 'stock') {
-        await queryClient.fetchQuery({ queryKey: queryKeys.stock(match.id), queryFn: ({ signal }) => getStock(match.id, signal), staleTime: 30_000 }).catch(() => null)
-      } else if (match?.type === 'coin' && match.solanaMint) {
-        const mint = match.solanaMint
-        await queryClient.fetchQuery({ queryKey: queryKeys.token(mint), queryFn: ({ signal }) => getToken(mint, signal), staleTime: 30_000 }).catch(() => null)
-      }
+      const found = await Promise.all(matches.map(loadScannedAsset))
       if (request.signal.aborted) return
-      if (match) {
+      if (hasMatch) {
         setSteps({ identify: 'done', match: 'done', liquidity: 'done' })
         await wait(250)
         if (request.signal.aborted) return
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
-      setSheet({ kind: 'result', result })
+      if (items) {
+        setPhoto(payload.preview)
+        setMultiResult({ items, spots: found.filter((spot) => spot !== null) })
+      } else {
+        setSheet({ kind: 'result', result })
+      }
     } catch (error) {
       if (request.signal.aborted && !(request.signal.reason instanceof Error)) return
       const reason = request.signal.aborted ? request.signal.reason : error
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined)
       const captured = prepared
-      const retry = captured && retryVisionPhoto(reason, () => { void scan(async () => captured.shot, captured.image) })
+      const retry = captured && retryVisionPhoto(reason, () => { void scan(async () => captured.shot, captured.payload) })
       setSheet({ kind: 'error', message: scanErrorMessage(reason), retry })
     } finally {
       clearTimeout(timeout)
@@ -125,7 +165,7 @@ export default function SpotScreen() {
 
   function closeSheet() {
     setSheet(null)
-    setPhoto(null)
+    if (!multiResult) setPhoto(null)
   }
 
   function takePhoto() {
@@ -151,7 +191,7 @@ export default function SpotScreen() {
   const newest = collection.items[0]
   const granted = !!permission?.granted
   const showCamera = focused && granted && !cameraError && !photo
-  const scanning = photo !== null && sheet === null
+  const scanning = photo !== null && sheet === null && !multiResult
   const box = viewfinderBox(0, height)
 
   return (
@@ -172,12 +212,12 @@ export default function SpotScreen() {
       ) : null}
       {photo ? (
         <Animated.View entering={FadeIn.duration(150)} style={StyleSheet.absoluteFill}>
-          <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]} />
+          <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode={multiResult ? 'contain' : 'cover'} accessibilityIgnoresInvertColors />
+          {!multiResult ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }]} /> : null}
         </Animated.View>
       ) : null}
 
-      {((granted && !cameraError) || photo) && height > 0 ? (
+      {!multiResult && ((granted && !cameraError) || photo) && height > 0 ? (
         <>
           <Viewfinder locked={photo !== null} height={height} />
           {!photo ? (
@@ -238,7 +278,10 @@ export default function SpotScreen() {
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={`Open your latest spot, ${newest.symbol}`}
-              onPress={() => router.push(newest.rwaId ? (`/stock/${newest.rwaId}` as Href) : tradeHref({ mint: newest.mint, symbol: newest.symbol, name: newest.name, issuer: newest.issuer }))}
+              onPress={() => {
+                if (newest.rwaId) router.push(`/stock/${newest.rwaId}` as Href)
+                else if (newest.mint) router.push(tradeHref({ mint: newest.mint, symbol: newest.symbol, name: newest.name, issuer: newest.issuer }))
+              }}
               style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
             >
               <TokenLogo label={newest.symbol} size={44} />
@@ -247,7 +290,10 @@ export default function SpotScreen() {
         </View>
       ) : null}
 
-      <ResultSheet content={sheet} onClose={closeSheet} />
+      {multiResult && photo ? <MultiBrandOverlay items={multiResult.items} photo={photo} width={width} height={height}
+        top={insets.top + space.l + 44} onSelect={(result) => setSheet({ kind: 'result', result })}
+        onDone={() => { setMultiResult(null); setSheet(null); setPhoto(null) }} /> : null}
+      <ResultSheet content={sheet} onClose={closeSheet} saveScan={!multiResult} />
     </View>
   )
 }

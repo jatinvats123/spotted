@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { SCAN_DEDUPE_MS, shouldAddScan } from './scan-dedupe'
+import { describe, expect, it, vi } from 'vitest'
+import { addRecognizedScans, SCAN_DEDUPE_MS, shouldAddScan } from './scan-dedupe'
 import type { SpotRecord } from './types'
 
 const now = 1_800_000_000_000
@@ -24,4 +24,15 @@ describe('shouldAddScan', () => {
   it('only compares against the newest item', () => {
     expect(shouldAddScan([spot('apple', 1000), spot('tesla', 2000)], 'tesla', now)).toBe(true)
   })
+})
+
+it('saves each new stock from a multi scan once, including a stock without a Solana mint', () => {
+  const fresh = { ...spot('microsoft', 0), rwaId: 'microsoft', mint: null }
+  const recent = { ...spot('apple', 1000), rwaId: 'apple' }
+  const older = { ...spot('tesla', SCAN_DEDUPE_MS), rwaId: 'tesla' }
+  const add = vi.fn((record) => ({ ...record, id: 'added' }))
+  addRecognizedScans({ items: [recent, older], add }, [fresh, recent, fresh, older], now)
+  expect(add.mock.calls.map(([record]) => [record.rwaId, record.ts])).toEqual([
+    ['tesla', now], ['microsoft', now],
+  ])
 })

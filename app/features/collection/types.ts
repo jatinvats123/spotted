@@ -14,8 +14,8 @@ export type SpotRecord = {
   kind: SpotKind
   symbol: string
   name: string
-  /** Solana mint of the tokenized version the user looked at or bought. Prices come from it. */
-  mint: string
+  /** Solana mint used for prices, or null for a recognized stock without a known Solana token. */
+  mint: string | null
   rwaId?: string
   company?: string
   ticker?: string

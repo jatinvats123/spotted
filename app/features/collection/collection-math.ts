@@ -8,7 +8,7 @@ export function changeSince(spotPriceUsd: number | null, nowPriceUsd: number | n
 
 /** Distinct mints, newest spot first, capped for one batched price request. */
 export function uniqueMints(spots: SpotRecord[], max = 30): string[] {
-  return [...new Set(spots.map((spot) => spot.mint))].slice(0, max)
+  return [...new Set(spots.flatMap(({ mint }) => mint ? [mint] : []))].slice(0, max)
 }
 
 export type CollectionSummary = {
@@ -20,7 +20,7 @@ export type CollectionSummary = {
 
 export function summarize(spots: SpotRecord[], prices: LivePrices | undefined): CollectionSummary {
   const changes = spots
-    .map((spot) => ({ spot, changePct: changeSince(spot.priceUsd, prices?.[spot.mint]?.priceUsd) }))
+    .map((spot) => ({ spot, changePct: changeSince(spot.priceUsd, spot.mint ? prices?.[spot.mint]?.priceUsd : undefined) }))
     .filter((entry): entry is { spot: SpotRecord; changePct: number } => entry.changePct !== null)
   const avg = changes.length ? changes.reduce((sum, entry) => sum + entry.changePct, 0) / changes.length : null
   const best = changes.reduce<CollectionSummary['best']>((top, entry) => (!top || entry.changePct > top.changePct ? entry : top), null)
@@ -46,7 +46,7 @@ export function widgetRows(spots: SpotRecord[], prices: LivePrices | undefined, 
   const seen = new Set<string>()
   const rows: WidgetRow[] = []
   for (const spot of spots) {
-    if (seen.has(spot.mint)) continue
+    if (!spot.mint || seen.has(spot.mint)) continue
     seen.add(spot.mint)
     const now = prices?.[spot.mint]?.priceUsd ?? null
     rows.push({ symbol: spot.symbol, priceUsd: now, changePct: changeSince(spot.priceUsd, now) })

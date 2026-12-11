@@ -94,11 +94,12 @@ export function checkPricesNow(): Promise<number> {
 
 async function checkPrices(): Promise<number> {
   const spots = await loadSpots()
-  if (spots.length === 0) {
+  const mints = uniqueMints(spots)
+  if (mints.length === 0) {
     await updateSpottedWidget([]).catch(() => undefined)
     return 0
   }
-  const prices: LivePrices = await getCollectionPrices(uniqueMints(spots))
+  const prices: LivePrices = await getCollectionPrices(mints)
   await updateSpottedWidget(widgetRows(spots, prices, 4)).catch(() => undefined)
   const granted = (await Notifications.getPermissionsAsync()).granted
   if (!granted) return 0
@@ -113,11 +114,11 @@ export async function sendTestNotifications(): Promise<string> {
   const spots = await loadSpots()
   if (!spots.length) throw new Error('Spot a token with a live price first.')
   const prices = await getCollectionPrices(uniqueMints(spots))
-  const spot = spots.find((item) => changeSince(item.priceUsd, prices[item.mint]?.priceUsd) !== null)
-  const price = spot ? prices[spot.mint]?.priceUsd : null
-  const baseline: LivePrices = Object.fromEntries([...spots].reverse().map((item) => [
-    item.mint, { priceUsd: item.priceUsd, change24h: null },
-  ]))
+  const spot = spots.find((item) => item.mint && changeSince(item.priceUsd, prices[item.mint]?.priceUsd) !== null)
+  const price = spot?.mint ? prices[spot.mint]?.priceUsd : null
+  const baseline: LivePrices = Object.fromEntries([...spots].reverse().flatMap((item) => item.mint
+    ? [[item.mint, { priceUsd: item.priceUsd, change24h: null }] as const]
+    : []))
   const summary = digestChanges(spots, baseline, prices)
   const change = spot ? changeSince(spot.priceUsd, price) : null
   if (!spot || price == null || change === null || !summary) throw new Error('A live spot price is unavailable. Try again shortly.')

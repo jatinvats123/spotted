@@ -21,7 +21,7 @@ export function digestChanges(spots: SpotRecord[], snapshot: LivePrices, prices:
   const seen = new Set<string>()
   const moves: { symbol: string; change: number }[] = []
   for (const spot of spots) {
-    if (seen.has(spot.mint)) continue
+    if (!spot.mint || seen.has(spot.mint)) continue
     seen.add(spot.mint)
     const change = changeSince(snapshot[spot.mint]?.priceUsd ?? null, prices[spot.mint]?.priceUsd)
     if (change !== null) moves.push({ symbol: spot.symbol, change })

@@ -15,7 +15,7 @@ const geminiResult = {
 }
 const photo = { mediaType: 'image/jpeg', image: '/9j/2Q==' }
 const passLimit = { limit: async () => ({ success: true }) }
-const env = { REQUEST_LIMIT: passLimit, VISION_LIMIT: passLimit, GEMINI_API_KEY: 'test-key' }
+const env = { REQUEST_LIMIT: passLimit, VISION_LIMIT: passLimit, GEMINI_API_KEY: 'test-key', COINGECKO_API_KEY: 'test-market-key' }
 const context = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as Parameters<typeof app.fetch>[2]
 
 function post(body: unknown, bindings = env) {
@@ -93,6 +93,41 @@ describe('CoinGecko matching', () => {
 })
 
 describe('vision Worker route', () => {
+  function multiResponse(items: unknown[]) {
+    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ items }) }] } }] })
+  }
+
+  it('populates both the top-level match and a bounded detection for a single brand', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(multiResponse([{ ...brandResult, box_2d: [100, 200, 700, 600] }]))
+      .mockResolvedValueOnce(Response.json({
+        rwas: [{ id: 'starbucks', name: 'Starbucks Corporation', symbol: 'SBUX', asset_type: 'stock' }], coins: [],
+      }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('caches', { default: { match: async () => undefined, put: async () => undefined } })
+    const response = await post({ ...photo, multi: true })
+    expect(response.status).toBe(200)
+    const match = { type: 'stock', id: 'starbucks' }
+    expect(await response.json()).toMatchObject({ match, identification: brandResult, items: [{
+      identification: brandResult, match, alternatives: [], box: { x: 0.2, y: 0.1, w: 0.4, h: 0.6 },
+    }] })
+  })
+
+  it('sorts three recognitions by confidence and preserves items without boxes', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(multiResponse([
+      { ...brandResult, brand: 'First', kind: 'unknown', confidence: 'low' },
+      { ...brandResult, brand: 'Second', kind: 'unknown', confidence: 'high', box_2d: [0, 0, 500, 300] },
+      { ...brandResult, brand: 'Third', kind: 'unknown', confidence: 'medium', box_2d: null },
+    ])))
+    const response = await post({ ...photo, multi: true })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ identification: { brand: 'Second' }, items: [
+      { identification: { brand: 'Second' }, box: { x: 0, y: 0, w: 0.3, h: 0.5 } },
+      { identification: { brand: 'Third' }, box: null },
+      { identification: { brand: 'First' }, box: null },
+    ] })
+  })
+
   it('retries Gemini once on 502 and returns the successful response', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 502 }))

@@ -126,7 +126,7 @@ export default function DiscoverScreen() {
           {recent.map((spot) => (
             <ListRow
               key={spot.id}
-              left={<TokenLogo uri={imageByMint.get(spot.mint)} label={spot.symbol} />}
+              left={<TokenLogo uri={spot.mint ? imageByMint.get(spot.mint) : undefined} label={spot.symbol} />}
               title={spot.company ?? spot.name}
               subtitle={[spot.symbol, spot.issuer].filter(Boolean).join(' · ')}
               onPress={() => openStock(spot.rwaId!)}

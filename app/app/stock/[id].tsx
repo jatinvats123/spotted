@@ -77,7 +77,7 @@ export default function StockScreen() {
   const sellMint = data ? sellableMint(data.versions.map((v) => v.solanaMint), mint, heldMints) : null
   const sellVersion = sellMint ? data?.versions.find((v) => v.solanaMint === sellMint) ?? null : null
 
-  const record = collection.items.find((item) => item.rwaId === id)
+  const record = collection.items.find((item) => item.rwaId === id && item.mint)
   const alertOn = !!record?.alert
   const owned = account && account.address === portfolioAddress ? portfolio.data?.holdings.find((holding) => holding.mint === sellMint) : undefined
   const ownedPnl = owned ? pnlPctOfCost(owned.valueUsd, owned.unrealizedPnlUsd) : null

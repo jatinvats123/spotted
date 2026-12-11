@@ -23,7 +23,7 @@ export type SheetContent = { kind: 'result'; result: VisionResult } | { kind: 'e
 const TIPS = ['Fill the frame with the logo', 'Use good light', 'One product at a time']
 
 /** The Spot result: what we saw, the best Solana version, and what to do next. */
-export function ResultSheet({ content, onClose }: { content: SheetContent | null; onClose: () => void }) {
+export function ResultSheet({ content, onClose, saveScan = true }: { content: SheetContent | null; onClose: () => void; saveScan?: boolean }) {
   const { height } = useWindowDimensions()
   const initialStock = content?.kind === 'result' && content.result.match?.type === 'stock' ? content.result.match.id : null
   const [stockId, setStockId] = useState<string | null>(initialStock)
@@ -45,6 +45,7 @@ export function ResultSheet({ content, onClose }: { content: SheetContent | null
               stockId={stockId}
               result={content.result}
               original={stockId === initialStock}
+              saveScan={saveScan}
               onPick={setStockId}
               onClose={onClose}
             />
@@ -59,10 +60,11 @@ export function ResultSheet({ content, onClose }: { content: SheetContent | null
   )
 }
 
-function StockContent({ stockId, result, original, onPick, onClose }: {
+function StockContent({ stockId, result, original, saveScan, onPick, onClose }: {
   stockId: string
   result: VisionResult
   original: boolean
+  saveScan: boolean
   onPick: (id: string) => void
   onClose: () => void
 }) {
@@ -79,13 +81,13 @@ function StockContent({ stockId, result, original, onPick, onClose }: {
 
   // Add to the Collection once, when the sheet first shows a buyable stock.
   useEffect(() => {
-    if (saved.current || !collection.ready || !data || !best?.solanaMint) return
+    if (!saveScan || saved.current || !collection.ready || !data || !best?.solanaMint) return
     saved.current = true
     addScanIfNew(collection, {
       kind: 'scan', symbol: best.symbol, name: best.name, mint: best.solanaMint, rwaId: best.rwaId,
       company: data.company, ticker: data.ticker, issuer: best.issuer ?? undefined, priceUsd: best.priceUsd,
     })
-  }, [collection, data, best])
+  }, [collection, data, best, saveScan])
 
   const hit = result.match?.type === 'stock' && result.match.id === stockId ? result.match : result.alternatives.find((a) => a.id === stockId)
   const company = data?.company ?? hit?.company ?? ''

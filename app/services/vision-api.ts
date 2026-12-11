@@ -16,12 +16,15 @@ export interface VisionResult {
   }
   match: StockMatch | CoinMatch | null
   alternatives: StockMatch[]
+  items?: VisionDetection[]
 }
+
+export type VisionDetection = Omit<VisionResult, 'items'> & { box: { x: number; y: number; w: number; h: number } | null }
 
 export function identifyImage(image: string, signal: AbortSignal) {
   return marketRequest<VisionResult>('/v1/vision/identify', signal, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ image, mediaType: 'image/jpeg' }),
+    body: JSON.stringify({ image, mediaType: 'image/jpeg', multi: true }),
   })
 }

@@ -5,7 +5,7 @@ export const ALERT_THRESHOLDS = [5, 10] as const
 
 export type AlertNotice = {
   spotId: string
-  mint: string
+  mint: string | null
   symbol: string
   direction: 'up' | 'down'
   title: string
@@ -44,11 +44,12 @@ export function buildNotice(spot: SpotRecord, nowPriceUsd: number, direction: 'u
  */
 export async function runAlertCheck(deps: AlertCheckDeps): Promise<number> {
   const spots = await deps.load()
-  const watched = spots.filter((spot) => spot.alert)
+  const watched = spots.filter((spot) => spot.alert && spot.mint)
   if (watched.length === 0) return 0
   const prices = await deps.prices(uniqueMints(watched))
   const fired = new Map<string, 'up' | 'down'>()
   for (const spot of watched) {
+    if (!spot.mint) continue
     const now = prices[spot.mint]?.priceUsd
     const direction = alertCrossing(spot, now)
     if (!direction || now == null) continue

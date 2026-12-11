@@ -16,3 +16,18 @@ export function addScanIfNew(
 ): void {
   if (shouldAddScan(collection.items, spot.rwaId, Date.now())) collection.add(spot)
 }
+
+export function addRecognizedScans(
+  collection: { items: readonly SpotRecord[]; add: (spot: NewSpot) => SpotRecord },
+  spots: (NewSpot & { rwaId: string })[],
+  now = Date.now(),
+) {
+  const recent = new Set(collection.items.filter(({ ts }) => now - ts < SCAN_DEDUPE_MS).map(({ rwaId }) => rwaId))
+  // Add lower-confidence matches first so the top match remains the latest spot.
+  const unique = spots.filter((spot) => {
+    if (recent.has(spot.rwaId)) return false
+    recent.add(spot.rwaId)
+    return true
+  })
+  for (const spot of unique.reverse()) collection.add({ ...spot, ts: now })
+}

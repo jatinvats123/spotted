@@ -12,7 +12,8 @@ export function isSpotRecord(value: unknown): value is SpotRecord {
   if (!value || typeof value !== 'object') return false
   const spot = value as Partial<SpotRecord>
   return typeof spot.id === 'string' && typeof spot.symbol === 'string' && typeof spot.name === 'string' &&
-    typeof spot.mint === 'string' && mintPattern.test(spot.mint) && typeof spot.ts === 'number' &&
+    (typeof spot.mint === 'string' && mintPattern.test(spot.mint) ||
+      spot.mint === null && spot.kind === 'scan' && typeof spot.rwaId === 'string') && typeof spot.ts === 'number' &&
     (spot.kind === 'scan' || spot.kind === 'paper' || spot.kind === 'buy') &&
     (spot.priceUsd === null || typeof spot.priceUsd === 'number')
 }

@@ -6,7 +6,7 @@ import { useTheme } from '@/constants/spotted-theme'
 import type { ScanSteps, StepState } from './spot-logic'
 
 const LABELS: { key: keyof ScanSteps; label: string }[] = [
-  { key: 'identify', label: 'Identifying the brand' },
+  { key: 'identify', label: 'Identifying brands' },
   { key: 'match', label: 'Matching with CoinGecko' },
   { key: 'liquidity', label: 'Checking Solana liquidity' },
 ]

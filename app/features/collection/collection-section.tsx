@@ -55,7 +55,7 @@ export function CollectionSection() {
   })
 
   useEffect(() => {
-    if (ready) void updateSpottedWidget(widgetRows(items, prices.data)).catch(() => undefined)
+    if (ready) void updateSpottedWidget(widgetRows(items, prices.data, 4)).catch(() => undefined)
   }, [items, prices.data, ready])
 
   const summary = summarize(items, prices.data)
@@ -77,7 +77,8 @@ export function CollectionSection() {
   }
 
   function open(spot: SpotRecord) {
-    router.push(spot.rwaId ? (`/stock/${spot.rwaId}` as Href) : tradeHref({ mint: spot.mint, symbol: spot.symbol, name: spot.name, issuer: spot.issuer }))
+    if (spot.rwaId) router.push(`/stock/${spot.rwaId}` as Href)
+    else if (spot.mint) router.push(tradeHref({ mint: spot.mint, symbol: spot.symbol, name: spot.name, issuer: spot.issuer }))
   }
 
   function confirmRemove(spot: SpotRecord) {
@@ -131,13 +132,13 @@ export function CollectionSection() {
       {alertError ? <Notice tone="error">{alertError}</Notice> : null}
 
       {items.map((spot) => (
-        <SpotCard key={spot.id} spot={spot} live={prices.data?.[spot.mint]} onOpen={() => open(spot)} onMore={() => setSelectedId(spot.id)} />
+        <SpotCard key={spot.id} spot={spot} live={spot.mint ? prices.data?.[spot.mint] : undefined} onOpen={() => open(spot)} onMore={() => setSelectedId(spot.id)} />
       ))}
 
       <Sheet visible={selected !== null} onClose={() => setSelectedId(null)} title={selected ? selected.symbol : undefined}>
         {selected ? (
           <>
-            <View style={{ gap: space.s }}>
+            {selected.mint ? <View style={{ gap: space.s }}>
               <Label muted>Price alert</Label>
               <Segmented
                 label={`Price alert for ${selected.symbol}`}
@@ -146,11 +147,11 @@ export function CollectionSection() {
                 options={[{ value: 0, label: 'Off' }, ...ALERT_THRESHOLDS.map((pct) => ({ value: pct, label: `±${pct}%` }))]}
               />
               <Caption muted>Get a notification when the price moves this far from your spot price.</Caption>
-            </View>
+            </View> : null}
             <Button variant="secondary" icon={SquareArrowOutUpRight} title="Open" onPress={() => { setSelectedId(null); open(selected) }} />
             <ShareSpotControl data={{
-              company: selected.company ?? selected.name, symbol: selected.symbol, onSolana: true,
-              status: { kind: 'spotted', changePct: changeSince(selected.priceUsd, prices.data?.[selected.mint]?.priceUsd), timestamp: selected.ts },
+              company: selected.company ?? selected.name, symbol: selected.symbol, onSolana: !!selected.mint,
+              status: { kind: 'spotted', changePct: changeSince(selected.priceUsd, selected.mint ? prices.data?.[selected.mint]?.priceUsd : undefined), timestamp: selected.ts },
             }} />
             {explorerUrl(selected) ? (
               <Button
