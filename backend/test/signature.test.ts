@@ -53,3 +53,13 @@ it('falls back to the second devnet RPC when the official RPC rejects the Worker
     'https://api.devnet.solana.com', 'https://solana-devnet.api.onfinality.io/public',
   ])
 })
+
+it('checks another public provider when both the official and first fallback are unavailable', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ result: { value: [{ confirmationStatus: 'finalized', err: null }] } }))
+  vi.stubGlobal('fetch', fetch)
+  expect((await request(`${path}?cluster=devnet`)).body).toEqual({ status: 'finalized', err: null })
+  expect(fetch.mock.calls[2]?.[0]).toBe('https://solana-devnet.gateway.tatum.io')
+})
