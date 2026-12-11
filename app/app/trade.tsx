@@ -4,7 +4,7 @@ import { getBase64Decoder, getBase64Encoder } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Haptics from 'expo-haptics'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Check, Circle, Wallet } from 'lucide-react-native'
+import { Check, Circle } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
@@ -20,6 +20,7 @@ import { formatMoney } from '@/features/currency/format-money'
 import { queryKeys, usePortfolio, useToken } from '@/features/data/queries'
 import { useNetwork } from '@/features/network/use-network'
 import { usePortfolioAddress } from '@/features/portfolio/use-portfolio-address'
+import { ConnectWalletButton } from '@/features/seeker/connect-button'
 import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
 import { baseUnitsToNumber, formatTokenAmount, premiumPct } from '@/features/trade/amounts'
 import { trackSubmittedSpot, waitForConfirmation } from '@/features/trade/confirm'
@@ -280,10 +281,7 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
   if (receipt) return <ReceiptScreen receipt={receipt} onDone={onBack} formatUsd={priceFormat} />
 
   const action = footer.kind === 'connect'
-    ? <Button title="Connect wallet" icon={Wallet} loading={!!stage} onPress={() => void run(async () => {
-      setStage('Waiting for wallet…')
-      await wallet.connect()
-    })} />
+    ? <ConnectWalletButton variant="connect" disabled={!!stage} onSuccess={() => setFailure(undefined)} />
     : footer.kind === 'switch-to-mainnet'
       ? <Button title="Switch to mainnet to sell" onPress={() => switchNetwork(false)} />
       : footer.kind === 'paper'

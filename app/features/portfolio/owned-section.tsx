@@ -10,6 +10,7 @@ import { useTheme } from '@/constants/spotted-theme'
 import { useCollection } from '@/features/collection/collection-provider'
 import { useMoney } from '@/features/currency/currency'
 import { useDiscover } from '@/features/data/queries'
+import { ConnectWalletButton } from '@/features/seeker/connect-button'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { tradeHref } from '@/features/trade/trade-params'
 import type { Holding, Portfolio } from '@/services/market-api'
@@ -17,12 +18,10 @@ import { pnlLabel, pnlPctOfCost, rwaIdForMint, splitHoldings } from './portfolio
 
 type Query = { data: Portfolio | undefined; isPending: boolean; error: Error | null; refetch: () => unknown }
 
-export function OwnedSection({ address, devnet, query, onConnect, connecting }: {
+export function OwnedSection({ address, devnet, query }: {
   address: string | undefined
   devnet: boolean
   query: Query
-  onConnect: () => void
-  connecting: boolean
 }) {
   const router = useRouter()
   const money = useMoney()
@@ -41,7 +40,7 @@ export function OwnedSection({ address, devnet, query, onConnect, connecting }: 
         icon={Wallet}
         title="See what you own"
         body="Connect your wallet to see your tokenized stocks, with value and profit from CoinGecko."
-        action={<Button title="Connect wallet" icon={Wallet} loading={connecting} onPress={onConnect} />}
+        action={<ConnectWalletButton variant="connect" />}
       />
     )
   }

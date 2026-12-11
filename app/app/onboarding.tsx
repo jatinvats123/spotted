@@ -5,11 +5,12 @@ import { FlatList, Pressable, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeIn, FadeInRight } from 'react-native-reanimated'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { BrandMark } from '@/components/brand-mark'
-import { Body, Button, Card, Display, H1, HoldToConfirm, Notice, Skeleton } from '@/components/ui'
+import { Body, Button, Card, Display, H1, HoldToConfirm, Skeleton } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
 import { enableAlerts } from '@/features/alerts/alerts-native'
 import { markOnboarded } from '@/features/onboarding/onboarding-flag'
+import { ConnectWalletButton } from '@/features/seeker/connect-button'
 
 type Slide = { key: string; title: string; body: string; art: 'mark' | 'rows' | 'hold' }
 
@@ -30,7 +31,6 @@ export default function OnboardingScreen() {
   const [page, setPage] = useState(0)
   const [stage, setStage] = useState<Stage>('slides')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string>()
 
   async function finish() {
     await markOnboarded()
@@ -40,20 +40,6 @@ export default function OnboardingScreen() {
   function next() {
     if (page < SLIDES.length - 1) list.current?.scrollToIndex({ index: page + 1, animated: true })
     else setStage('connect')
-  }
-
-  async function connect() {
-    setBusy(true)
-    setMessage(undefined)
-    try {
-      await wallet.connect()
-      setStage('alerts')
-    } catch {
-      // Never block: the wallet can be connected later from Profile.
-      setMessage('No wallet connected. You can connect one later from Profile.')
-    } finally {
-      setBusy(false)
-    }
   }
 
   async function alerts() {
@@ -117,11 +103,10 @@ export default function OnboardingScreen() {
             </View>
             <H1>Connect your wallet</H1>
             <Body muted style={{ fontSize: 17, lineHeight: 24 }}>See what you own and buy from your own wallet. Your keys stay in the wallet: Spotted only asks it to sign.</Body>
-            {message ? <Notice tone="info">{message}</Notice> : null}
           </View>
           <View style={{ gap: space.s }}>
-            <Button title={busy ? 'Waiting for wallet…' : 'Connect wallet'} icon={Wallet} loading={busy} onPress={() => { void connect() }} />
-            <Button variant="ghost" title="Not now" disabled={busy} onPress={() => setStage('alerts')} />
+            <ConnectWalletButton variant="connect" onSuccess={() => setStage('alerts')} />
+            <Button variant="ghost" title="Not now" disabled={wallet.busy} onPress={() => setStage('alerts')} />
           </View>
         </Animated.View>
       ) : null}

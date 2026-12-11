@@ -1,6 +1,7 @@
 import {
   DappIdentity,
   SeekerConnect,
+  SeekerConnectError,
   SeekerSignInPayload,
   SeekerSignInResult,
   StoredAuthorization,
@@ -19,7 +20,7 @@ import {
 } from '@solana/kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client, createDefaultClient, SolanaCluster } from '@wallet-ui/react-native-kit'
-import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
+import { createContext, PropsWithChildren, useCallback, useContext, useMemo, useRef, useState } from 'react'
 
 export interface SeekerWalletAccount {
   address: Address
@@ -28,6 +29,8 @@ export interface SeekerWalletAccount {
 
 export interface SeekerWalletContextValue {
   account?: SeekerWalletAccount
+  busy: boolean
+  configured: boolean
   chain: string
   client: Client
   connect: () => Promise<SeekerWalletAccount>
@@ -53,8 +56,21 @@ export function SeekerWalletProvider({
 }: PropsWithChildren<{ cluster: SolanaCluster; identity: DappIdentity }>) {
   const chain = cluster.id
   const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  const request = useCallback(async <T,>(action: () => Promise<T>) => {
+    if (inFlight.current) throw new SeekerConnectError('cancelled', 'Another wallet request is active.')
+    inFlight.current = true
+    setBusy(true)
+    try {
+      return await action()
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }, [])
   const queryKey = useMemo(() => ['seeker-authorization', chain], [chain])
-  const { data: authorization } = useQuery({
+  const { data: authorization, isSuccess: configured } = useQuery({
     queryKey,
     queryFn: async () => {
       await SeekerConnect.configure({ chain, identity })
@@ -84,51 +100,59 @@ export function SeekerWalletProvider({
 
     return {
       account,
+      busy,
+      configured,
       chain,
       client,
-      async connect() {
-        const next = await (await seeker()).connect()
-        await setAuthorization(next)
-        return toAccount(next)!
-      },
-      async disconnect() {
-        await (await seeker()).disconnect()
-        await setAuthorization(null)
-      },
+      connect: () =>
+        request(async () => {
+          const next = await (await seeker()).connect()
+          await setAuthorization(next)
+          return toAccount(next)!
+        }),
+      disconnect: () =>
+        request(async () => {
+          await (await seeker()).disconnect()
+          await setAuthorization(null)
+        }),
       identity,
-      async sendTransactions(instructions) {
-        const { address } = connected()
-        const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
-        const transaction = pipe(
-          createTransactionMessage({ version: 0 }),
-          (message) => setTransactionMessageFeePayer(address, message),
-          (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
-          (message) => appendTransactionMessageInstructions(instructions, message),
-          compileTransaction,
-        )
-        const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
-        const [signature] = await (await seeker()).signAndSendTransactions([payload])
-        return getBase58Decoder().decode(signature)
-      },
-      async signIn(payload) {
-        const client = await seeker()
-        const result = await client.signIn(payload)
-        await setAuthorization(await client.restore())
-        return result
-      },
-      async signMessages(message) {
-        const { address } = connected()
-        const [signed] = await (await seeker()).signMessages([address], [message])
-        return signed
-      },
-      async signTransaction(transaction) {
-        connected()
-        const [signed] = await (await seeker()).signTransactions([transaction])
-        if (!signed) throw new Error('The wallet did not return a signed transaction.')
-        return signed
-      },
+      sendTransactions: (instructions) =>
+        request(async () => {
+          const { address } = connected()
+          const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send()
+          const transaction = pipe(
+            createTransactionMessage({ version: 0 }),
+            (message) => setTransactionMessageFeePayer(address, message),
+            (message) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, message),
+            (message) => appendTransactionMessageInstructions(instructions, message),
+            compileTransaction,
+          )
+          const payload = new Uint8Array(getTransactionEncoder().encode(transaction))
+          const [signature] = await (await seeker()).signAndSendTransactions([payload])
+          return getBase58Decoder().decode(signature)
+        }),
+      signIn: (payload) =>
+        request(async () => {
+          const client = await seeker()
+          const result = await client.signIn(payload)
+          await setAuthorization(await client.restore())
+          return result
+        }),
+      signMessages: (message) =>
+        request(async () => {
+          const { address } = connected()
+          const [signed] = await (await seeker()).signMessages([address], [message])
+          return signed
+        }),
+      signTransaction: (transaction) =>
+        request(async () => {
+          connected()
+          const [signed] = await (await seeker()).signTransactions([transaction])
+          if (!signed) throw new Error('The wallet did not return a signed transaction.')
+          return signed
+        }),
     }
-  }, [authorization, chain, client, identity, queryClient, queryKey])
+  }, [authorization, busy, chain, client, configured, identity, queryClient, queryKey, request])
 
   return <SeekerWalletContext.Provider value={value}>{children}</SeekerWalletContext.Provider>
 }

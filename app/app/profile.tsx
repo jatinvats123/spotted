@@ -3,7 +3,7 @@ import { lamports, signature } from '@solana/kit'
 import Constants from 'expo-constants'
 import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
-import { Check, Droplets, ExternalLink, LogIn, LogOut, PenLine, Send, Wallet } from 'lucide-react-native'
+import { Check, Droplets, ExternalLink, LogOut, PenLine, Send } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
 import { AppState, Linking, ScrollView, View } from 'react-native'
 import {
@@ -16,7 +16,9 @@ import { enableAlerts } from '@/features/alerts/alerts-native'
 import { useMoney } from '@/features/currency/currency'
 import { SUPPORTED_CURRENCIES } from '@/features/currency/format-money'
 import { useNetwork } from '@/features/network/use-network'
+import { ConnectWalletButton } from '@/features/seeker/connect-button'
 import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
+import { useWalletAvailability } from '@/features/seeker/use-wallet-availability'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { walletErrorMessage } from '@/features/trade/trade-safety'
 
@@ -38,7 +40,9 @@ export default function ProfileScreen() {
   const { colors, space } = useTheme()
   const money = useMoney()
   const seeker = useSeekerStatus(wallet.account?.address)
-  const [busy, setBusy] = useState(false)
+  const availability = useWalletAvailability()
+  const [runningAction, setBusy] = useState(false)
+  const busy = wallet.busy || runningAction
   const running = useRef(false)
   const [notice, setNotice] = useState<Outcome>()
   const [transaction, setTransaction] = useState<string>()
@@ -124,15 +128,16 @@ export default function ProfileScreen() {
               <Avatar size={56} address={wallet.account.address} />
               <View style={{ flex: 1 }}>
                 <CopyField key={wallet.account.address} label="Connected wallet" value={wallet.account.address} />
+                {availability === 'certified' ? <Badge tone="accent">Seeker wallet</Badge> : null}
               </View>
             </View>
             {seeker.data?.isGenesisHolder ? <Badge tone="accent">Seeker Genesis</Badge> : null}
             <ListRow title="SKR balance" subtitle="Solana mainnet"
               right={seeker.data ? formatTokenAmount(seeker.data.skrBalance) + ' SKR' : '—'} />
-            <Button title="Sign in to Spotted" icon={LogIn} loading={busy} onPress={() => { void run(async () => {
-              await wallet.signIn({ statement: 'Sign in to Spotted', address: wallet.account?.address, uri: wallet.identity.uri, chainId: wallet.chain })
-              return 'Signed in to Spotted.'
-            }) }} />
+            <ConnectWalletButton variant="sign-in" disabled={busy} onSuccess={() => {
+              setNotice({ tone: 'success', message: 'Signed in to Spotted.' })
+              toast.show('Signed in to Spotted.')
+            }} />
             <Button variant="secondary" title="Sign message" icon={PenLine} disabled={busy} onPress={() => { void run(async () => {
               await wallet.signMessages(new TextEncoder().encode('Sign in to Spotted'))
               return 'Message signed.'
@@ -145,10 +150,10 @@ export default function ProfileScreen() {
         ) : (
           <>
             <Body muted>Connect a Mobile Wallet Adapter wallet. Your keys stay in the wallet; Spotted only asks it to sign.</Body>
-            <Button title={busy ? 'Waiting for wallet…' : 'Connect wallet'} icon={Wallet} loading={busy} onPress={() => { void run(async () => {
-              await wallet.connect()
-              return 'Wallet connected.'
-            }) }} />
+            <ConnectWalletButton variant="connect" disabled={busy} onSuccess={() => {
+              setNotice({ tone: 'success', message: 'Wallet connected.' })
+              toast.show('Wallet connected.')
+            }} />
           </>
         )}
       </Card>
