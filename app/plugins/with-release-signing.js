@@ -16,7 +16,7 @@ const signingConfig = `
             }
         }`
 
-const useUploadKey = `signingConfig (${PROPS.map((name) => `project.hasProperty('${name}')`).join(' && ')}) ? signingConfigs.release : signingConfigs.debug ${MARKER}`
+const useUploadKey = `signingConfig((${PROPS.map((name) => `project.hasProperty('${name}')`).join(' && ')}) ? signingConfigs.release : signingConfigs.debug) ${MARKER}`
 
 function applySigning(gradle) {
   if (gradle.includes(MARKER)) return gradle
