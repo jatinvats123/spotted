@@ -94,9 +94,12 @@ export function checkPricesNow(): Promise<number> {
 
 async function checkPrices(): Promise<number> {
   const spots = await loadSpots()
-  if (spots.length === 0) return 0
+  if (spots.length === 0) {
+    await updateSpottedWidget([]).catch(() => undefined)
+    return 0
+  }
   const prices: LivePrices = await getCollectionPrices(uniqueMints(spots))
-  await updateSpottedWidget(widgetRows(spots, prices)).catch(() => undefined)
+  await updateSpottedWidget(widgetRows(spots, prices, 4)).catch(() => undefined)
   const granted = (await Notifications.getPermissionsAsync()).granted
   if (!granted) return 0
   const sent = await runAlertCheck({ load: loadSpots, save: saveSpots, prices: async () => prices, notify })

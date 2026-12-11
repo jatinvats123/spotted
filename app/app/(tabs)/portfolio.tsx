@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ProfileButton } from '@/components/navigation/profile-button'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { AppHeader, Screen, Segmented } from '@/components/ui'
 import { CollectionSection } from '@/features/collection/collection-section'
 import { usePortfolio } from '@/features/data/queries'
 import { OwnedSection } from '@/features/portfolio/owned-section'
-import { initialSegment, type PortfolioSegment } from '@/features/portfolio/portfolio-logic'
+import { initialSegment, pnlPctOfCost, type PortfolioSegment } from '@/features/portfolio/portfolio-logic'
 import { usePortfolioAddress } from '@/features/portfolio/use-portfolio-address'
+import { updateWidgetPortfolio } from '@/features/widget/update-widget'
 
 const SEGMENTS = [{ value: 'owned' as const, label: 'Owned' }, { value: 'spotted' as const, label: 'Spotted' }]
 
@@ -19,6 +20,14 @@ export default function PortfolioScreen() {
   const address = usePortfolioAddress()
   const portfolio = usePortfolio(address)
   const [segment, setSegment] = useState<PortfolioSegment>(() => initialSegment(params.segment, !!address))
+  const data = portfolio.data
+  useEffect(() => {
+    if (!address || !data) return
+    void updateWidgetPortfolio(address, {
+      valueUsd: data.stocksValueUsd,
+      pnlPct: data.pnlAvailable ? pnlPctOfCost(data.stocksValueUsd, data.unrealizedPnlUsd) : null,
+    }).catch(() => undefined)
+  }, [address, data])
 
   // A deep link (/collection → ?segment=spotted) can arrive while the tab is mounted: follow it.
   const [lastParam, setLastParam] = useState(params.segment)
