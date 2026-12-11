@@ -11,6 +11,8 @@ import { useCollection } from '@/features/collection/collection-provider'
 import { useMoney } from '@/features/currency/currency'
 import { useDiscover } from '@/features/data/queries'
 import { ConnectWalletButton } from '@/features/seeker/connect-button'
+import { useSkrName } from '@/features/seeker/use-skr-name'
+import { walletDisplayName } from '@/features/seeker/wallet-display'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { tradeHref } from '@/features/trade/trade-params'
 import type { Holding, Portfolio } from '@/services/market-api'
@@ -28,6 +30,7 @@ export function OwnedSection({ address, devnet, query }: {
   const { space } = useTheme()
   const discover = useDiscover()
   const collection = useCollection()
+  const skrName = useSkrName(address)
   const [selectedMint, setSelectedMint] = useState<string | null>(null)
   const data = query.data
   const { stocks, other } = useMemo(() => splitHoldings(data?.holdings ?? []), [data])
@@ -69,7 +72,7 @@ export function OwnedSection({ address, devnet, query }: {
       ) : (
         <>
           <View style={{ gap: space.xs }}>
-            <Label muted>TOKENIZED STOCKS</Label>
+            <Label muted>{walletDisplayName(address, skrName) + "'s tokenized stocks"}</Label>
             <PriceText value={data.stocksValueUsd} size="display" format={(v) => money.format(v)} />
             {pnl ? <View style={{ flexDirection: 'row' }}><Badge tone={pnlTone}>{`${pnl} unrealized`}</Badge></View> : null}
             <Caption muted tabular>{`Cash & crypto ${money.format(data.otherValueUsd)}`}</Caption>

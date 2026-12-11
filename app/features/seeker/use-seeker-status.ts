@@ -13,13 +13,13 @@ export type SeekerStatus = {
 }
 
 const mainnetUrl = AppConfig.networks.find((network) => network.id === 'solana:mainnet')?.url ?? 'https://api.mainnet-beta.solana.com'
+export const seekerMainnetRpc = createSolanaRpc(mainnetUrl)
 
 /** SGT and SKR always live on mainnet, whichever cluster the app is using. */
 export async function fetchSeekerStatus(owner: Address, signal?: AbortSignal): Promise<SeekerStatus> {
-  const rpc = createSolanaRpc(mainnetUrl)
   const [isGenesisHolder, skr] = await Promise.all([
-    hasSeekerGenesisToken(rpc, owner, { abortSignal: signal }),
-    rpc.getTokenAccountsByOwner(owner, { mint: toAddress(SKR_MINT) }, { encoding: 'jsonParsed' }).send({ abortSignal: signal }),
+    hasSeekerGenesisToken(seekerMainnetRpc, owner, { abortSignal: signal }),
+    seekerMainnetRpc.getTokenAccountsByOwner(owner, { mint: toAddress(SKR_MINT) }, { encoding: 'jsonParsed' }).send({ abortSignal: signal }),
   ])
   const raw = skr.value.reduce((sum, account) => sum + BigInt(account.account.data.parsed.info.tokenAmount.amount), 0n)
   return { isGenesisHolder, skrBalance: baseUnitsToNumber(raw, 6) }

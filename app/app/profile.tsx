@@ -18,7 +18,9 @@ import { SUPPORTED_CURRENCIES } from '@/features/currency/format-money'
 import { useNetwork } from '@/features/network/use-network'
 import { ConnectWalletButton } from '@/features/seeker/connect-button'
 import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
+import { useSkrName } from '@/features/seeker/use-skr-name'
 import { useWalletAvailability } from '@/features/seeker/use-wallet-availability'
+import { walletDisplayName } from '@/features/seeker/wallet-display'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { walletErrorMessage } from '@/features/trade/trade-safety'
 
@@ -40,6 +42,7 @@ export default function ProfileScreen() {
   const { colors, space } = useTheme()
   const money = useMoney()
   const seeker = useSeekerStatus(wallet.account?.address)
+  const skrName = useSkrName(wallet.account?.address)
   const availability = useWalletAvailability()
   const [runningAction, setBusy] = useState(false)
   const busy = wallet.busy || runningAction
@@ -125,8 +128,9 @@ export default function ProfileScreen() {
         {wallet.account ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-              <Avatar size={56} address={wallet.account.address} />
+              <Avatar size={56} address={wallet.account.address} accessibilityLabel={walletDisplayName(wallet.account.address, skrName)} />
               <View style={{ flex: 1 }}>
+                {skrName ? <H2>{skrName}</H2> : null}
                 <CopyField key={wallet.account.address} label="Connected wallet" value={wallet.account.address} />
                 {availability === 'certified' ? <Badge tone="accent">Seeker wallet</Badge> : null}
               </View>
