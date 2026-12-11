@@ -1,32 +1,33 @@
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { lamports, signature } from '@solana/kit'
+import Constants from 'expo-constants'
 import * as Haptics from 'expo-haptics'
-import { Droplets, ExternalLink, LogIn, LogOut, PenLine, Send, Wallet } from 'lucide-react-native'
-import { useState } from 'react'
-import { Linking } from 'react-native'
+import * as Notifications from 'expo-notifications'
+import { Check, Droplets, ExternalLink, LogIn, LogOut, PenLine, Send, Wallet } from 'lucide-react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Linking, ScrollView, View } from 'react-native'
 import {
-  AppHeader, Badge, Body, Button, Caption, Card, CopyField, Disclosure, Label, Notice, Screen, Segmented, useToast,
+  AppHeader, Attribution, Avatar, Badge, Body, Button, Caption, Card, CopyField, Disclosure, H2,
+  Label, ListRow, Notice, Screen, Segmented, Sheet, useToast,
 } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
+import { useTheme } from '@/constants/spotted-theme'
+import { enableAlerts } from '@/features/alerts/alerts-native'
+import { useMoney } from '@/features/currency/currency'
+import { SUPPORTED_CURRENCIES } from '@/features/currency/format-money'
 import { useNetwork } from '@/features/network/use-network'
-import { SeekerCard } from '@/features/seeker/seeker-card'
+import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
+import { formatTokenAmount } from '@/features/trade/amounts'
+import { walletErrorMessage } from '@/features/trade/trade-safety'
 
-function walletError(error: unknown) {
-  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
-  switch (code) {
-    case 'no-wallet-found':
-      return 'Install an Android wallet that supports Mobile Wallet Adapter, then try again.'
-    case 'authorization-declined':
-    case 'request-declined':
-    case 'cancelled':
-      return 'The wallet request was declined.'
-    case 'association-failed':
-    case 'session-closed':
-      return 'Could not reach the wallet. Open it, unlock it, then try again.'
-    default:
-      return error instanceof Error ? error.message : 'The wallet action could not be completed.'
-  }
-}
+const WORKER_URL = 'https://spotted-api.spotted-worker.workers.dev'
+const SOURCE_URL = 'https://github.com/jatinvats123/spotted'
+const SOURCES = [
+  { name: 'CoinGecko API', use: 'Market data, tokenized stocks and derivatives', url: 'https://www.coingecko.com/en/api' },
+  { name: 'GeckoTerminal', use: 'Onchain prices, pools, trades and holders', url: 'https://www.geckoterminal.com/' },
+  { name: 'Jupiter', use: 'Swap quotes and routing', url: 'https://jup.ag/' },
+  { name: 'Google Gemini', use: 'Brand and logo recognition in photos', url: 'https://ai.google.dev/' },
+]
 
 type Outcome = { tone: 'success' | 'error' | 'info'; message: string }
 
@@ -34,13 +35,51 @@ export default function ProfileScreen() {
   const wallet = useSeekerWallet()
   const network = useNetwork()
   const toast = useToast()
+  const { colors, space } = useTheme()
+  const money = useMoney()
+  const seeker = useSeekerStatus(wallet.account?.address)
   const [busy, setBusy] = useState(false)
+  const running = useRef(false)
   const [notice, setNotice] = useState<Outcome>()
   const [transaction, setTransaction] = useState<string>()
+  const [currencyOpen, setCurrencyOpen] = useState(false)
+  const [alerts, setAlerts] = useState<Notifications.NotificationPermissionsStatus>()
   const devnet = wallet.chain === 'solana:devnet'
 
+  useEffect(() => {
+    function refreshPermission() {
+      void Notifications.getPermissionsAsync().then(setAlerts).catch(() => undefined)
+    }
+    refreshPermission()
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshPermission()
+    })
+    return () => subscription.remove()
+  }, [])
+
+  function openLink(url: string) {
+    void Linking.openURL(url).catch(() => toast.show('Could not open the link.', 'error'))
+  }
+
+  async function turnOnAlerts() {
+    try {
+      if (alerts?.canAskAgain === false) {
+        await Linking.openSettings()
+        return
+      }
+      const result = await enableAlerts()
+      const permission = await Notifications.getPermissionsAsync()
+      setAlerts(permission)
+      if (result === 'enabled') toast.show('Price alerts are on.')
+      else if (!permission.canAskAgain) await Linking.openSettings()
+    } catch {
+      toast.show('Price alerts could not be enabled.', 'error')
+    }
+  }
+
   async function run(action: () => Promise<string>) {
-    if (busy) return
+    if (running.current) return
+    running.current = true
     setBusy(true)
     setNotice(undefined)
     try {
@@ -48,14 +87,16 @@ export default function ProfileScreen() {
       setNotice({ tone: 'success', message })
       toast.show(message)
     } catch (error) {
-      setNotice({ tone: 'error', message: walletError(error) })
+      setNotice({ tone: 'error', message: walletErrorMessage(error) })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined)
     } finally {
+      running.current = false
       setBusy(false)
     }
   }
 
   async function sendMemo() {
+    if (!devnet || !wallet.account) throw new Error('Connect a devnet wallet first.')
     setTransaction(undefined)
     const submitted = await wallet.sendTransactions([getAddMemoInstruction({ memo: 'spotted:test:' + Date.now() })])
     setTransaction(submitted)
@@ -76,23 +117,18 @@ export default function ProfileScreen() {
   return (
     <Screen header={<AppHeader back title="Profile" />}>
       <Card>
-        <Label muted>Network</Label>
-        <Segmented
-          label="Network"
-          disabled={busy}
-          value={network.chain}
-          onChange={(id) => {
-            const choice = network.networks.find((candidate) => candidate.id === id)
-            if (!choice) return
-            setNotice(undefined)
-            setTransaction(undefined)
-            network.setSelectedNetwork(choice)
-          }}
-          options={network.networks.map((choice) => ({ value: choice.id, label: choice.id === 'solana:devnet' ? 'Devnet' : 'Mainnet' }))}
-        />
+        <H2>Account</H2>
         {wallet.account ? (
           <>
-            <CopyField key={wallet.account.address} label="Connected wallet" value={wallet.account.address} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+              <Avatar size={56} address={wallet.account.address} />
+              <View style={{ flex: 1 }}>
+                <CopyField key={wallet.account.address} label="Connected wallet" value={wallet.account.address} />
+              </View>
+            </View>
+            {seeker.data?.isGenesisHolder ? <Badge tone="accent">Seeker Genesis</Badge> : null}
+            <ListRow title="SKR balance" subtitle="Solana mainnet"
+              right={seeker.data ? formatTokenAmount(seeker.data.skrBalance) + ' SKR' : '—'} />
             <Button title="Sign in to Spotted" icon={LogIn} loading={busy} onPress={() => { void run(async () => {
               await wallet.signIn({ statement: 'Sign in to Spotted', address: wallet.account?.address, uri: wallet.identity.uri, chainId: wallet.chain })
               return 'Signed in to Spotted.'
@@ -115,11 +151,45 @@ export default function ProfileScreen() {
             }) }} />
           </>
         )}
-        <Badge tone={devnet ? 'accent' : 'warn'}>{devnet ? 'Devnet · free test network' : 'Mainnet · real funds'}</Badge>
       </Card>
       {notice ? <Notice tone={notice.tone}>{notice.message}</Notice> : null}
 
-      <SeekerCard owner={wallet.account?.address} />
+      <Card>
+        <H2>Settings</H2>
+        <ListRow title="Currency" right={money.selected} chevron onPress={() => setCurrencyOpen(true)} />
+        <ListRow title="Price alerts" subtitle={alerts ? alerts.granted ? 'On' : 'Off' : 'Checking permission…'}
+          right={alerts && !alerts.granted
+            ? <Button title="Turn on" size="md" variant="secondary" onPress={() => void turnOnAlerts()} />
+            : undefined} />
+        <Label muted>Network</Label>
+        <Segmented label="Network" disabled={busy} value={network.chain}
+          onChange={(id) => {
+            if (running.current) return
+            const choice = network.networks.find((candidate) => candidate.id === id)
+            if (!choice) return
+            setNotice(undefined)
+            setTransaction(undefined)
+            network.setSelectedNetwork(choice)
+          }}
+          options={network.networks.map((choice) => ({ value: choice.id, label: choice.id === 'solana:devnet' ? 'Devnet' : 'Mainnet' }))} />
+        <Caption muted>Paper spots use devnet. Real buys use mainnet.</Caption>
+      </Card>
+      <Card>
+        <H2>Data sources</H2>
+        {SOURCES.map((source) => (
+          <ListRow key={source.name} title={source.name} subtitle={source.use}
+            right={<ExternalLink size={16} color={colors.muted} />} onPress={() => openLink(source.url)} />
+        ))}
+        <Attribution kind="market" />
+        <Attribution kind="onchain" />
+      </Card>
+      <Card>
+        <H2>About</H2>
+        <ListRow title="Version" right={Constants.expoConfig?.version ?? '—'} />
+        <ListRow title="Privacy" chevron onPress={() => openLink(WORKER_URL + '/privacy.html')} />
+        <ListRow title="Terms" chevron onPress={() => openLink(WORKER_URL + '/terms.html')} />
+        <ListRow title="Source code" chevron onPress={() => openLink(SOURCE_URL)} />
+      </Card>
 
       {devnet ? (
         <Card>
@@ -127,7 +197,7 @@ export default function ProfileScreen() {
             <Caption muted>Devnet SOL is free test money for paying network fees.</Caption>
             <Button variant="secondary" title="Request devnet airdrop" icon={Droplets} disabled={busy || !wallet.account} onPress={() => { void run(async () => {
               const address = wallet.account?.address
-              if (!address) return 'Connect a wallet first.'
+              if (!devnet || !address) throw new Error('Connect a devnet wallet first.')
               try {
                 await wallet.client.rpc.requestAirdrop(address, lamports(1_000_000_000n)).send()
                 return 'Devnet airdrop requested.'
@@ -143,6 +213,16 @@ export default function ProfileScreen() {
           </Disclosure>
         </Card>
       ) : null}
+      <Sheet title="Currency" visible={currencyOpen} onClose={() => setCurrencyOpen(false)}>
+        <ScrollView style={{ maxHeight: 440 }} keyboardShouldPersistTaps="handled">
+          {SUPPORTED_CURRENCIES.map(({ code, name }) => (
+            <ListRow key={code} title={code} subtitle={name}
+              accessibilityLabel={code + ', ' + name + (code === money.selected ? ', selected' : '')}
+              right={code === money.selected ? <Check size={20} color={colors.accent} /> : undefined}
+              onPress={() => { money.setCurrency(code); setCurrencyOpen(false) }} />
+          ))}
+        </ScrollView>
+      </Sheet>
     </Screen>
   )
 }
