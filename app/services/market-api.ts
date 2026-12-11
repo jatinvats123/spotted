@@ -192,6 +192,13 @@ export type Discover =
     mood: { value: number; label: string } | null
   }
 
+export interface IssuerProfile {
+  id: string
+  name: string
+  image: string | null
+  tokenCount: number | null
+}
+
 export interface FxRates {
   base: 'USD'
   rates: Record<string, number>
@@ -259,3 +266,7 @@ export function getFx(signal: AbortSignal) {
 }
 
 export const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+export function getIssuer(name: string, signal: AbortSignal) {
+  return marketRequest<IssuerProfile>('/v1/issuer?name=' + encodeURIComponent(name), signal)
+}

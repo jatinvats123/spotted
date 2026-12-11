@@ -40,6 +40,8 @@ export type MoneyOptions = {
   compact?: boolean
   /** Always show + or − (for PnL). */
   signed?: boolean
+  /** Amounts (trade sizes, values), not unit prices: always 2 decimals, even below $1. */
+  cents?: boolean
 }
 
 /**
@@ -53,7 +55,7 @@ export function formatMoney(usd: number | null | undefined, code: string, rate: 
   let format: Intl.NumberFormatOptions
   if (options.compact && Math.abs(value) >= 1000) {
     format = { style: 'currency', currency: code, notation: 'compact', maximumFractionDigits: 2 }
-  } else if (absUsd >= 1 || usd === 0) {
+  } else if (absUsd >= 1 || usd === 0 || options.cents) {
     const digits = ZERO_DECIMAL.has(code) ? 0 : 2
     format = { style: 'currency', currency: code, minimumFractionDigits: digits, maximumFractionDigits: digits }
   } else {

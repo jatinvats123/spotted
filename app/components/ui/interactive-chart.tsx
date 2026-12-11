@@ -3,15 +3,14 @@ import { ChartNoAxesColumn } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
-import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated'
-import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { tabular, useTheme, withAlpha } from '@/constants/spotted-theme'
 import { indexFromX, pathFromPoints, resolveTone, scrubLabel, xForTime } from './chart-math'
 import { EmptyState } from './empty-state'
 import { formatUsd } from './format'
 import { Caption } from './text'
 
-const AnimatedRect = Animated.createAnimatedComponent(Rect)
 const PAD = 12
 const HAPTIC_GAP_MS = 40
 
@@ -48,7 +47,7 @@ export function InteractiveChart({
     reveal.value = 0
     reveal.value = withTiming(width, { duration: 450, easing: Easing.out(Easing.cubic) })
   }, [dataKey, width, reveal])
-  const clipProps = useAnimatedProps(() => ({ width: reveal.value }))
+  const revealStyle = useAnimatedStyle(() => ({ width: reveal.value }))
 
   const update = useCallback((x: number) => {
     const next = indexFromX(x, width, candles.length)
@@ -100,32 +99,31 @@ export function InteractiveChart({
       {width > 0 ? (
         <GestureDetector gesture={pan}>
           <View style={{ height }}>
-            <Svg width={width} height={height}>
-              <Defs>
-                <LinearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={tone} stopOpacity={0.24} />
-                  <Stop offset="1" stopColor={tone} stopOpacity={0} />
-                </LinearGradient>
-                <ClipPath id="chart-reveal">
-                  <AnimatedRect x={0} y={0} height={height} animatedProps={clipProps} />
-                </ClipPath>
-              </Defs>
+            <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
               {shading.map((span) => {
                 const x1 = xForTime(span.from, times, width)
                 const x2 = xForTime(span.to, times, width)
-                return x2 - x1 > 0.5 ? <Rect key={span.from} x={x1} y={0} width={x2 - x1} height={height} fill={colors.elevated} /> : null
+                return x2 - x1 > 0.5 ? <Rect key={span.from} x={x1} y={0} width={x2 - x1} height={height} fill={colors.elevated} opacity={0.7} /> : null
               })}
-              <G clipPath="url(#chart-reveal)">
+            </Svg>
+            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, height, overflow: 'hidden' }, revealStyle]}>
+              <Svg width={width} height={height}>
+                <Defs>
+                  <LinearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={tone} stopOpacity={0.24} />
+                    <Stop offset="1" stopColor={tone} stopOpacity={0} />
+                  </LinearGradient>
+                </Defs>
                 <Path d={geometry.area} fill="url(#chart-fill)" />
                 <Path d={geometry.line} stroke={tone} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-              </G>
-              {scrubX !== null && scrubY !== null ? (
-                <>
-                  <Line x1={scrubX} x2={scrubX} y1={0} y2={height} stroke={colors.hairline} strokeWidth={1} />
-                  <Circle cx={scrubX} cy={scrubY} r={5} fill={tone} stroke={colors.surface} strokeWidth={2} />
-                </>
-              ) : null}
-            </Svg>
+              </Svg>
+            </Animated.View>
+            {scrubX !== null && scrubY !== null ? (
+              <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+                <Line x1={scrubX} x2={scrubX} y1={0} y2={height} stroke={colors.hairline} strokeWidth={1} />
+                <Circle cx={scrubX} cy={scrubY} r={5} fill={tone} stroke={colors.surface} strokeWidth={2} />
+              </Svg>
+            ) : null}
             <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'space-between', paddingVertical: 0 }}>
               <Caption muted tabular style={{ ...tabular, backgroundColor: withAlpha(colors.background, 0.6) }}>{formatValue(geometry.max)}</Caption>
               <Caption muted tabular style={{ ...tabular, backgroundColor: withAlpha(colors.background, 0.6) }}>{formatValue(geometry.min)}</Caption>

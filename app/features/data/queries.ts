@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useIsFocused } from 'expo-router'
 import {
-  type ChartRange, getDiscover, getFx, getPortfolio, getStock, getToken, getTokenActivity, getTokenHolders, getTokenOhlcv,
+  type ChartRange, getDiscover, getFx, getIssuer, getPortfolio, getStock, getStockChart, getToken, getTokenActivity, getTokenHolders,
+  getTokenOhlcv,
 } from '@/services/market-api'
 import { queryKeys } from './query-keys'
 
@@ -84,5 +85,26 @@ export function useFx() {
     queryKey: queryKeys.fx(),
     queryFn: ({ signal }) => getFx(signal),
     staleTime: 60 * MINUTE,
+  })
+}
+
+/** 7-day tokenized market price (all chains): the stock chart's fallback when Solana has no candles. */
+export function useStockChart(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.stockChart(id ?? ''),
+    queryFn: ({ signal }) => getStockChart(id!, signal),
+    enabled: !!id && enabled,
+    staleTime: 10 * MINUTE,
+  })
+}
+
+/** Issuer profile; 404 means CoinGecko has none, so don't retry. */
+export function useIssuer(name: string | null | undefined) {
+  return useQuery({
+    queryKey: queryKeys.issuer(name ?? ''),
+    queryFn: ({ signal }) => getIssuer(name!, signal),
+    enabled: !!name,
+    staleTime: 60 * MINUTE,
+    retry: false,
   })
 }

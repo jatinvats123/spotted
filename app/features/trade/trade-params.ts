@@ -21,6 +21,8 @@ export type TradeParams = {
   referencePriceUsd?: number
   /** Pre-filled buy amount in USD, e.g. 5 from the Spot result sheet. */
   usd?: number
+  /** `sell` opens the trade screen on the sell side; default buy. */
+  side?: 'buy' | 'sell'
 }
 
 type RawParams = Record<string, string | string[] | undefined>
@@ -36,6 +38,7 @@ export function tradeHref(params: TradeParams): Href {
       rwaId: params.rwaId ?? '',
       ref: params.referencePriceUsd == null ? '' : String(params.referencePriceUsd),
       usd: params.usd == null ? '' : String(params.usd),
+      side: params.side ?? '',
     },
   }
 }
@@ -60,5 +63,6 @@ export function parseTradeParams(raw: RawParams): TradeParams | null {
     rwaId: first(raw.rwaId) || undefined,
     referencePriceUsd: first(raw.ref) && Number.isFinite(ref) && ref > 0 ? ref : undefined,
     usd: first(raw.usd) && Number.isFinite(usd) && usd > 0 ? usd : undefined,
+    side: first(raw.side) === 'sell' ? 'sell' : undefined,
   }
 }

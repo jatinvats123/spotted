@@ -1,105 +1,164 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import * as Haptics from 'expo-haptics'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Check, ShoppingBag } from 'lucide-react-native'
+import { ArrowDownLeft, Bell, BellRing, ShoppingBag } from 'lucide-react-native'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import {
-  AppHeader, Attribution, Badge, BodyStrong, Button, Caption, Card, CopyField, Disclosure, Display, H1, H2, ListRow, Notice,
-  PriceText, Screen, Skeleton, StatGrid, StatTile, TokenLogo, formatCompactUsd, formatUsd,
+  AppHeader, Attribution, Badge, Button, Caption, Card, ChangePill, Display, H1, IconButton, InteractiveChart, MarketStatusPill,
+  Notice, PriceText, Screen, Segmented, Skeleton, StickyActionBar, TokenLogo, useToast, type ChartPoint,
 } from '@/components/ui'
 import { useTheme } from '@/constants/spotted-theme'
-import { PriceChart } from '@/features/stock/price-chart'
-import { MIN_SOLANA_LIQUIDITY_USD, premiumPercent, recommend } from '@/features/stock/recommend'
+import { enableAlerts } from '@/features/alerts/alerts-native'
+import { useCollection } from '@/features/collection/collection-provider'
+import { useMoney } from '@/features/currency/currency'
+import { usePortfolio, useStock, useStockChart, useToken, useTokenOhlcv } from '@/features/data/queries'
+import { closedSpans, marketStatus } from '@/features/market/market-hours'
+import { useNow } from '@/features/market/use-now'
+import { usePortfolioAddress } from '@/features/portfolio/use-portfolio-address'
+import { recommend } from '@/features/stock/recommend'
+import { AboutCard, ActivityCard, BestWayCard, FairPriceCard, HoldersCard, IssuerCard, VersionsCard } from '@/features/stock/stock-cards'
+import { changePct, sellableMint } from '@/features/stock/stock-math'
 import { tradeHref } from '@/features/trade/trade-params'
-import { getStock, getStockChart, type StockVersion } from '@/services/market-api'
+import type { ChartRange } from '@/services/market-api'
 
-function PremiumBadge({ value }: { value: number | null }) {
-  if (value === null) return null
-  const magnitude = Math.abs(value)
-  const tone = magnitude <= 0.5 ? 'gain' : magnitude <= 2 ? 'warn' : 'loss'
-  return (
-    <Badge tone={tone}>
-      {magnitude < 0.005 ? 'At market price' : magnitude.toFixed(2) + '% ' + (value > 0 ? 'premium' : 'discount')}
-    </Badge>
-  )
-}
-
-function VersionCard({ version, reference, lowLiquidity }: { version: StockVersion; reference: number | null; lowLiquidity?: boolean }) {
-  const premium = premiumPercent(version.priceUsd, reference)
-  return (
-    <Card>
-      <ListRow
-        left={<TokenLogo uri={version.image} label={version.symbol} />}
-        title={version.symbol}
-        subtitle={version.issuer ?? 'Issuer unavailable'}
-        right={formatUsd(version.priceUsd)}
-        rightSub={<PremiumBadge value={premium} />}
-      />
-      {version.solanaMint ? (
-        <>
-          {lowLiquidity ? (
-            <Notice tone="warn">
-              {version.liquidityUsd === null
-                ? 'Pool liquidity unavailable.'
-                : 'Below the ' + formatUsd(MIN_SOLANA_LIQUIDITY_USD) + ' liquidity minimum.'}
-            </Notice>
-          ) : null}
-          <StatGrid>
-            <StatTile label="Pool liquidity" value={formatCompactUsd(version.liquidityUsd)} />
-            <StatTile label="24h volume" value={formatCompactUsd(version.volume24hUsd)} />
-            <StatTile label="GT Score" value={version.gtScore === null ? '—' : String(Math.round(version.gtScore))} />
-            <StatTile label="Holders" value={version.holders === null ? '—' : version.holders.toLocaleString('en-US')} />
-          </StatGrid>
-          <CopyField label="Solana mint" value={version.solanaMint} />
-          <Attribution kind="onchain" />
-        </>
-      ) : (
-        <Attribution kind="market" />
-      )}
-    </Card>
-  )
-}
+const RANGES: { value: ChartRange; label: string }[] = [
+  { value: '1D', label: '1D' }, { value: '1W', label: '1W' }, { value: '1M', label: '1M' }, { value: '3M', label: '3M' },
+]
+const ALERT_PCT = 5
 
 export default function StockScreen() {
   const router = useRouter()
-  const { colors, space } = useTheme()
+  const toast = useToast()
+  const money = useMoney()
+  const queryClient = useQueryClient()
+  const { space } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const stock = useQuery({
-    queryKey: ['stock-detail', id],
-    queryFn: ({ signal }) => getStock(id, signal),
-    staleTime: 45_000,
-    retry: false,
-  })
-  const chart = useQuery({
-    queryKey: ['stock-chart', id],
-    queryFn: ({ signal }) => getStockChart(id, signal),
-    staleTime: 10 * 60_000,
-    retry: false,
-  })
-  const data = stock.data
-  const reference = data?.referencePrice ?? null
-  const versions = data?.versions ?? []
-  const { best, ranked, reasons } = recommend(versions, reference)
-  const eligible = new Set(ranked.map(({ version }) => version.tokenId))
-  const otherSolana = versions.filter((version) => version.solanaMint && !eligible.has(version.tokenId))
-  const otherChains = versions.filter((version) => !version.solanaMint)
-  const heroImage = best?.version.image ?? versions.find((version) => version.image)?.image ?? null
+  const collection = useCollection()
+  const [range, setRange] = useState<ChartRange>('1W')
+  const [scrub, setScrub] = useState<ChartPoint | null>(null)
 
+  const stock = useStock(id)
+  const data = stock.data
+  const { best, reasons } = useMemo(() => recommend(data?.versions ?? [], data?.referencePrice ?? null), [data])
+  const bestVersion = best?.version ?? null
+  const mint = bestVersion?.solanaMint ?? null
+  const ohlcv = useTokenOhlcv(mint, range)
+  const candles: ChartPoint[] = useMemo(() => ohlcv.data?.candles.map((c) => ({ t: c.t, c: c.c })) ?? [], [ohlcv.data])
+  const noCandles = !!data && (!mint || (ohlcv.isSuccess && candles.length < 2))
+  const fallback = useStockChart(id, noCandles)
+  const fallbackPoints: ChartPoint[] = useMemo(() => fallback.data?.map(([t, c]) => ({ t, c })) ?? [], [fallback.data])
+  const points = noCandles ? fallbackPoints : candles
+  const token = useToken(mint)
+  const portfolioAddress = usePortfolioAddress()
+  const portfolio = usePortfolio(portfolioAddress)
+
+  const now = useNow()
+  const status = marketStatus(now)
+  const shading = useMemo(
+    () => (range === '1D' || range === '1W') && points.length > 1 ? closedSpans(points[0].t, points[points.length - 1].t) : [],
+    [range, points],
+  )
+  const first = points[0]?.c ?? null
+  const last = points[points.length - 1]?.c ?? null
+  const shownPrice = scrub?.c ?? bestVersion?.priceUsd ?? data?.referencePrice ?? null
+  const shownChange = scrub ? changePct(first, scrub.c) : changePct(first, last)
+
+  const heldMints = useMemo(() => new Set((portfolio.data?.holdings ?? []).filter((h) => (h.balance ?? 0) > 0).map((h) => h.mint)), [portfolio.data])
+  const sellMint = data ? sellableMint(data.versions.map((v) => v.solanaMint), mint, heldMints) : null
+  const sellVersion = sellMint ? data?.versions.find((v) => v.solanaMint === sellMint) ?? null : null
+
+  const record = collection.items.find((item) => item.rwaId === id)
+  const alertOn = !!record?.alert
+
+  async function toggleAlert() {
+    if (record?.alert) {
+      collection.setAlert(record.id, null)
+      toast.show('Price alert off')
+      return
+    }
+    const result = await enableAlerts().catch(() => 'unavailable' as const)
+    if (result !== 'enabled') {
+      toast.show(result === 'denied' ? 'Notifications are off for Spotted in Android settings.' : 'Price alerts are not available on this device.', 'error')
+      return
+    }
+    let target = record
+    if (!target) {
+      if (!bestVersion?.solanaMint || !data) return
+      target = collection.add({
+        kind: 'scan', symbol: bestVersion.symbol, name: bestVersion.name, mint: bestVersion.solanaMint, rwaId: bestVersion.rwaId,
+        company: data.company, ticker: data.ticker, issuer: bestVersion.issuer ?? undefined, priceUsd: bestVersion.priceUsd,
+      })
+    }
+    collection.setAlert(target.id, ALERT_PCT)
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
+    toast.show(`Alert on: ${target.symbol} ±${ALERT_PCT}%`)
+  }
 
   function refresh() {
     void stock.refetch()
-    void chart.refetch()
+    if (mint) {
+      void queryClient.invalidateQueries({ queryKey: ['token-ohlcv', mint] })
+      void queryClient.invalidateQueries({ queryKey: ['token-activity', mint] })
+      void queryClient.invalidateQueries({ queryKey: ['token-holders', mint] })
+      void queryClient.invalidateQueries({ queryKey: ['token', mint] })
+    }
+    void fallback.refetch()
+    if (portfolioAddress) void portfolio.refetch()
   }
 
+  const canAlert = !!record || !!bestVersion?.solanaMint
+  const footer = data && bestVersion?.solanaMint ? (
+    <StickyActionBar>
+      <View style={{ flexDirection: 'row', gap: space.s }}>
+        {sellVersion?.solanaMint ? (
+          <View style={{ flex: 1 }}>
+            <Button
+              variant="secondary"
+              title="Sell"
+              icon={ArrowDownLeft}
+              onPress={() => router.push(tradeHref({
+                mint: sellVersion.solanaMint!, symbol: sellVersion.symbol, name: sellVersion.name, issuer: sellVersion.issuer ?? undefined,
+                rwaId: sellVersion.rwaId, referencePriceUsd: data.referencePrice ?? undefined, side: 'sell',
+              }))}
+            />
+          </View>
+        ) : null}
+        <View style={{ flex: sellVersion ? 2 : 1 }}>
+          <Button
+            title={`Buy ${bestVersion.symbol}`}
+            icon={ShoppingBag}
+            onPress={() => router.push(tradeHref({
+              mint: bestVersion.solanaMint!, symbol: bestVersion.symbol, name: bestVersion.name, issuer: bestVersion.issuer ?? undefined,
+              rwaId: bestVersion.rwaId, referencePriceUsd: data.referencePrice ?? undefined,
+            }))}
+          />
+        </View>
+      </View>
+    </StickyActionBar>
+  ) : undefined
+
   return (
-    <Screen header={<AppHeader back />} refresh={{ active: stock.isRefetching || chart.isRefetching, run: refresh }}>
+    <Screen
+      header={
+        <AppHeader
+          back
+          right={canAlert ? (
+            <IconButton icon={alertOn ? BellRing : Bell} label={alertOn ? 'Turn off price alert' : `Alert me at ±${ALERT_PCT}%`} tone={alertOn ? 'accent' : undefined} onPress={() => { void toggleAlert() }} />
+          ) : undefined}
+        />
+      }
+      footer={footer}
+      refresh={{ active: stock.isRefetching, run: refresh }}
+    >
       {!data ? (
         stock.isPending ? (
           <View accessible accessibilityLabel="Loading stock" style={{ gap: space.l }}>
             <Skeleton.Circle size={56} />
             <Skeleton.Line width="60%" height={28} />
-            <Skeleton.Line width="40%" height={40} />
-            <Skeleton.Block height={180} />
-            <Skeleton.Block height={220} />
+            <Skeleton.Line width="40%" height={48} />
+            <Skeleton.Block height={280} />
+            <Skeleton.Block height={260} />
           </View>
         ) : (
           <View style={{ gap: space.m }}>
@@ -111,111 +170,43 @@ export default function StockScreen() {
         <>
           <View style={{ gap: space.s }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-              <TokenLogo uri={heroImage} label={data.company} size={56} />
+              <TokenLogo uri={bestVersion?.image ?? data.versions.find((v) => v.image)?.image} label={data.company} size={56} />
               <View style={{ flex: 1, gap: space.xs }}>
                 <H1 numberOfLines={2}>{data.company}</H1>
-                <Badge>{data.ticker}</Badge>
+                <View style={{ flexDirection: 'row', gap: space.s, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Badge>{data.ticker}</Badge>
+                  <MarketStatusPill />
+                </View>
               </View>
             </View>
-            {reference === null ? <Display muted>—</Display> : <PriceText value={reference} size="display" />}
-            <Caption muted>Tokenized market price</Caption>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, flexWrap: 'wrap' }}>
+              {shownPrice === null ? <Display muted>—</Display> : <PriceText value={shownPrice} size="display" flash={!scrub} format={(v) => money.format(v)} />}
+              <ChangePill value={shownChange} suffix={scrub ? undefined : range} />
+            </View>
+            <Caption muted>{bestVersion?.solanaMint ? `${bestVersion.symbol} on Solana · GeckoTerminal` : 'Tokenized market price (all chains)'}</Caption>
           </View>
 
           <Card>
-            <BodyStrong>7 days</BodyStrong>
-            {chart.isPending ? (
-              <Skeleton.Block height={140} />
-            ) : chart.isError ? (
-              <Button variant="secondary" size="md" title="Retry chart" onPress={() => { void chart.refetch() }} />
+            <Segmented label="Chart range" value={range} onChange={(r) => { setScrub(null); setRange(r) }} options={RANGES} size="sm" />
+            {(mint && ohlcv.isPending) || (noCandles && fallback.isPending) ? (
+              <Skeleton.Block height={220} />
             ) : (
-              <PriceChart points={chart.data ?? []} />
+              <InteractiveChart candles={points} height={220} onScrub={setScrub} shading={shading} formatValue={(v) => money.format(v)} />
             )}
-            <Attribution kind="market" />
+            {noCandles && fallbackPoints.length > 1 ? <Caption muted>Tokenized market price (all chains) · 7 days</Caption> : null}
+            <Caption muted>Long-press the chart to see prices.</Caption>
+            <Attribution kind={noCandles ? 'market' : 'onchain'} />
           </Card>
 
-          <Card>
-            <H2>Best way to own on Solana</H2>
-            {best ? (
-              <>
-                <ListRow
-                  left={<TokenLogo uri={best.version.image} label={best.version.symbol} />}
-                  title={best.version.symbol}
-                  subtitle={best.version.issuer ?? best.version.name}
-                  right={formatUsd(best.version.priceUsd)}
-                  rightSub={<PremiumBadge value={best.premiumPct} />}
-                />
-                <View style={{ gap: space.s }}>
-                  {reasons.map((reason) => (
-                    <View key={reason} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-                      <Check size={16} color={colors.gain} strokeWidth={2.6} />
-                      <Caption style={{ flex: 1, fontSize: 13, lineHeight: 18 }}>{reason}</Caption>
-                    </View>
-                  ))}
-                </View>
-                <StatGrid>
-                  <StatTile label="Pool liquidity" value={formatCompactUsd(best.version.liquidityUsd)} />
-                  <StatTile label="24h volume" value={formatCompactUsd(best.version.volume24hUsd)} />
-                  <StatTile label="GT Score" value={best.version.gtScore === null ? '—' : String(Math.round(best.version.gtScore))} />
-                  <StatTile label="Holders" value={best.version.holders === null ? '—' : best.version.holders.toLocaleString('en-US')} />
-                </StatGrid>
-                <CopyField label="Solana mint" value={best.version.solanaMint} />
-                <Caption muted>Ranked by pool liquidity, price vs market and GT Score. Not financial advice.</Caption>
-                <Button
-                  title={'Buy ' + best.version.symbol}
-                  icon={ShoppingBag}
-                  onPress={() =>
-                    router.push(
-                      tradeHref({
-                        mint: best.version.solanaMint,
-                        symbol: best.version.symbol,
-                        name: best.version.name,
-                        issuer: best.version.issuer ?? undefined,
-                        rwaId: best.version.rwaId,
-                        referencePriceUsd: reference ?? undefined,
-                      }),
-                    )
-                  }
-                />
-                <Attribution kind="onchain" />
-              </>
-            ) : (
-              <Notice tone="info" title="Not buyable on Solana right now">
-                No Solana version has a price and at least {formatUsd(MIN_SOLANA_LIQUIDITY_USD)} of pool liquidity.
-              </Notice>
-            )}
-          </Card>
-
-          {ranked.length > 1 ? <H2>Other Solana versions</H2> : null}
-          {ranked.slice(1).map(({ version }) => (
-            <VersionCard key={version.tokenId} version={version} reference={reference} />
-          ))}
-          {otherSolana.length > 0 ? <H2>Low-liquidity Solana versions</H2> : null}
-          {otherSolana.map((version) => (
-            <VersionCard
-              key={version.tokenId}
-              version={version}
-              reference={reference}
-              lowLiquidity={version.liquidityUsd === null || version.liquidityUsd < MIN_SOLANA_LIQUIDITY_USD}
-            />
-          ))}
-          {otherChains.length > 0 ? (
-            <Card>
-              <Disclosure title={'Other issuers (not on Solana) · ' + otherChains.length}>
-                {otherChains.map((version) => (
-                  <ListRow
-                    key={version.tokenId}
-                    left={<TokenLogo uri={version.image} label={version.symbol} size={36} />}
-                    title={version.symbol}
-                    subtitle={version.issuer ?? version.name}
-                    right={formatUsd(version.priceUsd)}
-                    rightSub={<PremiumBadge value={premiumPercent(version.priceUsd, reference)} />}
-                  />
-                ))}
-                <Attribution kind="market" />
-              </Disclosure>
-            </Card>
-          ) : null}
-          {versions.length === 0 ? <Notice tone="info">No tokenized versions available.</Notice> : null}
+          {bestVersion ? <FairPriceCard version={bestVersion} fair={data.fair} marketOpen={status.open} /> : null}
+          {bestVersion ? <BestWayCard version={bestVersion} reasons={reasons} /> : (
+            <Notice tone="info" title="Not buyable on Solana right now">No Solana version has a price and enough pool liquidity.</Notice>
+          )}
+          <VersionsCard versions={data.versions} />
+          {mint ? <ActivityCard mint={mint} /> : null}
+          {mint ? <HoldersCard mint={mint} /> : null}
+          {mint ? <AboutCard mint={mint} token={token.data} loading={token.isPending} /> : null}
+          {bestVersion?.issuer ? <IssuerCard name={bestVersion.issuer} /> : null}
         </>
       )}
     </Screen>

@@ -51,4 +51,8 @@ describe('queryKeys', () => {
     expect(queryKeys.portfolio('addr')).toEqual(['portfolio', 'addr'])
     expect(queryKeys.discover()).toEqual(queryKeys.discover())
   })
+  it('formats amounts below $1 with cents when asked', () => {
+    expect(formatMoney(0.858522, 'USD', 1, { cents: true })).toBe('$0.86')
+    expect(formatMoney(0.858522, 'USD', 1)).toBe('$0.858522')
+  })
 })

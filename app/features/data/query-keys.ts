@@ -10,4 +10,6 @@ export const queryKeys = {
   portfolio: (address: string) => ['portfolio', address] as const,
   discover: () => ['discover'] as const,
   fx: () => ['fx'] as const,
+  issuer: (name: string) => ['issuer', name] as const,
+  stockChart: (id: string) => ['stock-chart', id] as const,
 }
