@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { CircleCheck, ExternalLink, LayoutGrid } from 'lucide-react-native'
+import { CircleCheck, CircleX, Clock, ExternalLink, LayoutGrid } from 'lucide-react-native'
 import { useEffect } from 'react'
 import { Linking, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics'
 import { Attribution, BodyStrong, Body, Button, Card, CopyField, H1, Screen } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
+import type { SpotStatus } from '@/features/collection/types'
 import { formatTokenAmount } from './amounts'
 import { fetchNetworkFeeSol } from './network-fee'
 
@@ -25,6 +26,14 @@ export type TradeReceipt = {
   /** Headline amount: tokens bought, or the receive token's amount for a sell. */
   amount: number | null
   receiveSymbol: string
+  status?: SpotStatus | 'confirming'
+}
+
+const statusLabel = {
+  confirming: 'Confirming…',
+  confirmed: 'Confirmed',
+  pending: 'Still confirming — check Explorer',
+  failed: 'Transaction failed on-chain',
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -46,8 +55,13 @@ export function ReceiptScreen({ receipt, onDone, formatUsd }: { receipt: TradeRe
 
   useEffect(() => {
     scale.set(withSpring(1, { damping: 12, stiffness: 180 }))
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
   }, [scale])
+
+  useEffect(() => {
+    if (receipt.status === 'confirming' || receipt.status === 'pending') return
+    const type = receipt.status === 'failed' ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success
+    void Haptics.notificationAsync(type).catch(() => undefined)
+  }, [receipt.status])
 
   const fee = useQuery({
     queryKey: ['network-fee', receipt.signature],
@@ -57,7 +71,11 @@ export function ReceiptScreen({ receipt, onDone, formatUsd }: { receipt: TradeRe
     staleTime: Infinity,
   })
 
-  const title = receipt.kind === 'buy'
+  const confirmed = receipt.status === undefined || receipt.status === 'confirmed'
+  const StatusIcon = confirmed ? CircleCheck : receipt.status === 'failed' ? CircleX : Clock
+  const title = !confirmed
+    ? (receipt.kind === 'paper' ? 'Paper spot submitted' : 'Order submitted')
+    : receipt.kind === 'buy'
     ? `You own ${receipt.amount === null ? '' : formatTokenAmount(receipt.amount) + ' '}${receipt.symbol}`
     : receipt.kind === 'sell'
       ? `Sold for ${receipt.amount === null ? '' : formatTokenAmount(receipt.amount) + ' '}${receipt.receiveSymbol}`
@@ -75,10 +93,11 @@ export function ReceiptScreen({ receipt, onDone, formatUsd }: { receipt: TradeRe
     >
       <View style={{ alignItems: 'center', gap: space.m, paddingTop: space.xxl }}>
         <Animated.View style={iconStyle}>
-          <CircleCheck size={72} color={colors.accent} strokeWidth={1.8} />
+          <StatusIcon size={72} color={receipt.status === 'failed' ? colors.loss : colors.accent} strokeWidth={1.8} />
         </Animated.View>
         <H1 center>{title}</H1>
-        {receipt.kind === 'paper' ? <Body muted center>Your paper spot is recorded on Solana devnet. No real money moved.</Body> : null}
+        {receipt.status ? <View accessibilityLiveRegion="polite"><BodyStrong>{statusLabel[receipt.status]}</BodyStrong></View> : null}
+        {receipt.kind === 'paper' && confirmed ? <Body muted center>Your paper spot is recorded on Solana devnet. No real money moved.</Body> : null}
       </View>
       <Card>
         <Row label="Paid" value={receipt.paid ?? '—'} />

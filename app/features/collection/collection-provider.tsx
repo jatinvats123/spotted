@@ -1,12 +1,13 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { loadSpots, makeSpotId, MAX_SPOTS, saveSpots } from './storage'
-import type { NewSpot, SpotRecord } from './types'
+import type { NewSpot, SpotRecord, SpotStatus } from './types'
 
 export type CollectionContextValue = {
   items: SpotRecord[]
   ready: boolean
   add: (spot: NewSpot) => SpotRecord
   remove: (id: string) => void
+  setStatus: (id: string, status: SpotStatus) => void
   setAlert: (id: string, thresholdPct: number | null) => void
   reload: () => Promise<void>
 }
@@ -59,6 +60,9 @@ export function CollectionProvider({ children }: PropsWithChildren) {
     },
     remove(id) {
       update((current) => current.filter((spot) => spot.id !== id))
+    },
+    setStatus(id, status) {
+      update((current) => current.map((spot) => spot.id === id ? { ...spot, status } : spot))
     },
     setAlert(id, thresholdPct) {
       update((current) => current.map((spot) => spot.id !== id ? spot : {

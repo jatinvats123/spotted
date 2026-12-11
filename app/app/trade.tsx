@@ -14,6 +14,7 @@ import {
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
 import { useCollection } from '@/features/collection/collection-provider'
+import type { NewSpot } from '@/features/collection/types'
 import { useMoney } from '@/features/currency/currency'
 import { formatMoney } from '@/features/currency/format-money'
 import { queryKeys, usePortfolio, useToken } from '@/features/data/queries'
@@ -21,7 +22,7 @@ import { useNetwork } from '@/features/network/use-network'
 import { usePortfolioAddress } from '@/features/portfolio/use-portfolio-address'
 import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
 import { baseUnitsToNumber, formatTokenAmount, premiumPct } from '@/features/trade/amounts'
-import { waitForConfirmation } from '@/features/trade/confirm'
+import { trackSubmittedSpot, waitForConfirmation } from '@/features/trade/confirm'
 import { buildPaperSpotMemo } from '@/features/trade/memo'
 import { ReceiptScreen, type TradeReceipt } from '@/features/trade/receipt'
 import { PAY_TOKENS, type PayToken, SOL_FEE_RESERVE, USD_PRESETS } from '@/features/trade/tokens'
@@ -186,6 +187,14 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
     }
   }
 
+  async function showSubmittedSpot(details: TradeReceipt, spot: NewSpot, cluster: 'devnet' | 'mainnet') {
+    const status = await trackSubmittedSpot(collection, spot,
+      () => setReceipt({ ...details, status: 'confirming' }),
+      () => waitForConfirmation(wallet.client, details.signature, cluster),
+    )
+    setReceipt({ ...details, status })
+  }
+
   async function trade() {
     if (!owner || devnet || !input || footer.kind !== 'hold' || footer.disabled) return
     setStage('Getting a final price…')
@@ -225,21 +234,23 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
         ? sellPriceUsd(inAmount, outAmount, fresh.pricing.outputPriceUsd, null)
         : outAmount > 0 ? inAmount * fresh.pricing.inputPriceUsd / outAmount : null
     }
-    setReceipt({
+    const details: TradeReceipt = {
       kind: selling ? 'sell' : 'buy', symbol, signature: result.signature,
       explorerUrl: 'https://solscan.io/tx/' + result.signature,
       paid: inRaw === null ? null : tokenAmount(inRaw, fresh.inputDecimals, selling ? symbol : pay.symbol),
       received: outRaw === null ? null : tokenAmount(outRaw, fresh.outputDecimals, fresh.outputSymbol),
       amount: outAmount, receiveSymbol: fresh.outputSymbol, priceUsd,
-    })
-    if (!selling) {
-      collection.add({
-        kind: 'buy', symbol, name: params.name || symbol, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
-        priceUsd, signature: result.signature, cluster: 'solana:mainnet', amount: outAmount ?? undefined,
-      })
-      void balances.refetch()
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.portfolio(owner) })
+    if (!selling) {
+      void balances.refetch()
+      await showSubmittedSpot(details, {
+        kind: 'buy', symbol, name: params.name || symbol, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
+        priceUsd, signature: result.signature, cluster: 'solana:mainnet', amount: outAmount ?? undefined,
+      }, 'mainnet')
+    } else {
+      setReceipt(details)
+    }
   }
 
   async function paperSpot() {
@@ -250,16 +261,13 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
       unixTs: Math.floor(Date.now() / 1000),
     }
     const signature = await wallet.sendTransactions([getAddMemoInstruction({ memo: buildPaperSpotMemo(spot) })])
-    setStage('Confirming on Solana…')
-    await waitForConfirmation(wallet.client, signature)
-    setReceipt({
+    await showSubmittedSpot({
       kind: 'paper', symbol, signature, explorerUrl: network.getExplorerUrl('tx/' + signature),
       paid: null, received: null, amount: null, receiveSymbol: symbol, priceUsd: spot.priceUsd,
-    })
-    collection.add({
+    }, {
       kind: 'paper', symbol, name: params.name, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
       priceUsd: data.pricing.outputPriceUsd ?? spot.priceUsd, signature, cluster: 'solana:devnet',
-    })
+    }, 'devnet')
   }
 
   if (receipt) return <ReceiptScreen receipt={receipt} onDone={onBack} formatUsd={priceFormat} />

@@ -1,4 +1,5 @@
 export type SpotKind = 'scan' | 'paper' | 'buy'
+export type SpotStatus = 'pending' | 'confirmed' | 'failed'
 
 export type SpotAlert = {
   /** Notify when the price moves this many percent away from the spotted price. */
@@ -23,6 +24,7 @@ export type SpotRecord = {
   priceUsd: number | null
   ts: number
   signature?: string
+  status?: SpotStatus
   cluster?: 'solana:devnet' | 'solana:mainnet'
   /** Token amount received, for buys. */
   amount?: number

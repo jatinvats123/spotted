@@ -92,3 +92,10 @@ export function executeSwap(body: { signedTransaction: string; requestId: string
     body: JSON.stringify(payload),
   })
 }
+
+export function getSignatureStatus(signature: string, cluster: 'devnet' | 'mainnet', signal: AbortSignal) {
+  return request<{ status: 'confirmed' | 'finalized' | 'processed' | 'failed' | 'unknown'; err: unknown }>(
+    `/v1/solana/signature/${encodeURIComponent(signature)}?cluster=${cluster}`,
+    { signal },
+  )
+}

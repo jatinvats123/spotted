@@ -191,11 +191,14 @@ function SpotCard({ spot, live, onOpen, onMore }: {
         {spot.priceUsd !== null ? `Spotted ${money.format(spot.priceUsd)} · ${day(spot.ts)}` : `Spotted ${day(spot.ts)}`}
         {now !== null ? ` → now ${money.format(now)}` : ''}
       </Body>
-      {spot.kind === 'buy' && spot.amount ? (
+      {spot.kind === 'buy' && spot.status !== 'failed' && spot.amount ? (
         <Caption muted tabular>You hold {formatTokenAmount(spot.amount)} {spot.symbol}{now !== null ? ` · worth ${money.format(spot.amount * now)}` : ''}</Caption>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space.s, flexWrap: 'wrap' }}>
         <Badge tone={kindTone[spot.kind]}>{kindLabel[spot.kind]}</Badge>
+        {spot.status === 'failed' ? <Badge tone="loss">Transaction failed</Badge> : null}
+        {spot.status === 'confirmed' ? <Badge tone="gain">Confirmed</Badge> : null}
+        {spot.status === 'pending' ? <Badge>Confirmation pending</Badge> : null}
         {spot.alert ? <Badge>{`Alert ±${spot.alert.thresholdPct}%`}</Badge> : null}
       </View>
       <Attribution kind="onchain" />
