@@ -5,8 +5,8 @@ import { BadgeCheck, EllipsisVertical, ExternalLink, ScanLine, Search, SquareArr
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import {
-  AppHeader, Attribution, Badge, Body, Button, Caption, Card, ChangePill, Display, EmptyState, IconButton, Label, ListRow, Notice,
-  Screen, Segmented, Sheet, StatGrid, StatTile, TokenLogo, formatUsd, useToast,
+  Attribution, Badge, Body, Button, Caption, Card, ChangePill, Display, EmptyState, IconButton, Label, ListRow, Notice,
+  Segmented, Sheet, StatGrid, StatTile, TokenLogo, formatUsd, useToast,
 } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
@@ -32,7 +32,8 @@ function explorerUrl(spot: SpotRecord) {
     : `https://solscan.io/tx/${spot.signature}`
 }
 
-export function CollectionScreen() {
+/** The Spotted segment of Portfolio: every spot with its move since, alerts and the widget feed. */
+export function CollectionSection() {
   const router = useRouter()
   const toast = useToast()
   const { space } = useTheme()
@@ -85,10 +86,11 @@ export function CollectionScreen() {
   }
 
   return (
-    <Screen
-      header={<AppHeader large title="Collection" right={seeker.data?.isGenesisHolder ? <View style={{ paddingRight: space.l }}><Badge tone="accent" icon={BadgeCheck}>Genesis spotter</Badge></View> : undefined} />}
-      refresh={{ active: prices.isRefetching, run: () => { void prices.refetch() } }}
-    >
+    <>
+      {seeker.data?.isGenesisHolder ? (
+        <View style={{ flexDirection: 'row' }}><Badge tone="accent" icon={BadgeCheck}>Genesis spotter</Badge></View>
+      ) : null}
+
       {ready && items.length === 0 ? (
         <EmptyState
           icon={ScanLine}
@@ -157,7 +159,7 @@ export function CollectionScreen() {
           </>
         ) : null}
       </Sheet>
-    </Screen>
+    </>
   )
 }
 
