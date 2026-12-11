@@ -248,6 +248,7 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
       paid: inRaw === null ? null : tokenAmount(inRaw, fresh.inputDecimals, selling ? symbol : pay.symbol),
       received: outRaw === null ? null : tokenAmount(outRaw, fresh.outputDecimals, fresh.outputSymbol),
       amount: outAmount, receiveSymbol: fresh.outputSymbol, priceUsd,
+      company: params.name || symbol, rwaId: params.rwaId,
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.portfolio(owner) })
     if (!selling) {
@@ -272,6 +273,7 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
     await showSubmittedSpot({
       kind: 'paper', symbol, signature, explorerUrl: network.getExplorerUrl('tx/' + signature),
       paid: null, received: null, amount: null, receiveSymbol: symbol, priceUsd: spot.priceUsd,
+      company: params.name || symbol, rwaId: params.rwaId,
     }, {
       kind: 'paper', symbol, name: params.name, mint: params.mint, rwaId: params.rwaId, issuer: params.issuer,
       priceUsd: data.pricing.outputPriceUsd ?? spot.priceUsd, signature, cluster: 'solana:devnet',

@@ -103,7 +103,8 @@
       ],
       "./plugins/with-release-signing",
       "expo-localization",
-      "expo-quick-actions"
+      "expo-quick-actions",
+      "expo-sharing"
     ],
     "experiments": {
       "reactCompiler": true,

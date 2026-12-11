@@ -11,6 +11,7 @@ import { useCollection } from '@/features/collection/collection-provider'
 import { addScanIfNew } from '@/features/collection/scan-dedupe'
 import { useMoney } from '@/features/currency/currency'
 import { useStock, useToken, useTokenOhlcv } from '@/features/data/queries'
+import { ShareSpotControl } from '@/features/share/share-card'
 import { recommend } from '@/features/stock/recommend'
 import { tradeHref } from '@/features/trade/trade-params'
 import type { StockHit } from '@/services/market-api'
@@ -113,6 +114,10 @@ function StockContent({ stockId, result, original, onPick, onClose }: {
           </View>
         </View>
         {best ? <TokenLogo uri={best.image} label={best.symbol} size={48} /> : stock.isPending ? <Skeleton.Circle size={48} /> : null}
+        {company && (best || ticker) ? <ShareSpotControl icon data={{
+          company, symbol: best?.symbol ?? ticker, image: best?.image, onSolana: !!best?.solanaMint,
+          status: { kind: 'fresh', verdict: best?.verdict },
+        }} /> : null}
       </View>
 
       {stock.isPending ? (
@@ -205,6 +210,7 @@ function CoinContent({ result, onClose }: { result: VisionResult; onClose: () =>
           </View>
         </View>
         {token.data ? <TokenLogo uri={token.data.image} label={match.symbol} size={48} /> : null}
+        <ShareSpotControl icon data={{ company: match.name, symbol: match.symbol, image: token.data?.image, onSolana: !!match.solanaMint }} />
       </View>
       {match.solanaMint ? (
         <>

@@ -21,6 +21,7 @@ import { getCollectionPrices } from '@/services/collection-api'
 import { changeSince, formatPct, summarize, uniqueMints, widgetRows } from './collection-math'
 import { useCollection } from './collection-provider'
 import type { LivePrice, SpotRecord } from './types'
+import { ShareSpotControl } from '@/features/share/share-card'
 
 const day = (ts: number) => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const kindLabel: Record<SpotRecord['kind'], string> = { scan: 'Scanned', paper: 'Paper spot · devnet', buy: 'Bought' }
@@ -147,6 +148,10 @@ export function CollectionSection() {
               <Caption muted>Get a notification when the price moves this far from your spot price.</Caption>
             </View>
             <Button variant="secondary" icon={SquareArrowOutUpRight} title="Open" onPress={() => { setSelectedId(null); open(selected) }} />
+            <ShareSpotControl data={{
+              company: selected.company ?? selected.name, symbol: selected.symbol, onSolana: true,
+              status: { kind: 'spotted', changePct: changeSince(selected.priceUsd, prices.data?.[selected.mint]?.priceUsd), timestamp: selected.ts },
+            }} />
             {explorerUrl(selected) ? (
               <Button
                 variant="secondary"

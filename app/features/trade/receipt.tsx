@@ -9,6 +9,8 @@ import { Attribution, BodyStrong, Body, Button, Card, CopyField, H1, Screen } fr
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
 import type { SpotStatus } from '@/features/collection/types'
+import { useStock } from '@/features/data/queries'
+import { ShareSpotControl } from '@/features/share/share-card'
 import { formatTokenAmount } from './amounts'
 import { fetchNetworkFeeSol } from './network-fee'
 
@@ -26,6 +28,8 @@ export type TradeReceipt = {
   /** Headline amount: tokens bought, or the receive token's amount for a sell. */
   amount: number | null
   receiveSymbol: string
+  company: string
+  rwaId?: string
   status?: SpotStatus | 'confirming'
 }
 
@@ -50,6 +54,7 @@ export function ReceiptScreen({ receipt, onDone, formatUsd }: { receipt: TradeRe
   const router = useRouter()
   const { colors, space } = useTheme()
   const wallet = useSeekerWallet()
+  const stock = useStock(receipt.rwaId)
   const scale = useSharedValue(0.4)
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }], opacity: Math.min(1, scale.get()) }))
 
@@ -113,6 +118,10 @@ export function ReceiptScreen({ receipt, onDone, formatUsd }: { receipt: TradeRe
         title={receipt.kind === 'paper' ? 'View on Solana Explorer' : 'View on Solscan'}
         onPress={() => { void Linking.openURL(receipt.explorerUrl).catch(() => undefined) }}
       />
+      <ShareSpotControl data={{
+        company: stock.data?.company ?? receipt.company, symbol: receipt.symbol, onSolana: true,
+        image: stock.data?.versions.find((version) => version.symbol === receipt.symbol)?.image,
+      }} />
     </Screen>
   )
 }

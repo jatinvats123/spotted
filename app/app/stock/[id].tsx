@@ -9,13 +9,18 @@ import {
   Notice, PriceText, Screen, Segmented, Skeleton, StickyActionBar, TokenLogo, useToast, type ChartPoint,
 } from '@/components/ui'
 import { useTheme } from '@/constants/spotted-theme'
+import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { enableAlerts } from '@/features/alerts/alerts-native'
 import { useCollection } from '@/features/collection/collection-provider'
+import { changeSince } from '@/features/collection/collection-math'
 import { useMoney } from '@/features/currency/currency'
 import { usePortfolio, useStock, useStockChart, useToken, useTokenOhlcv } from '@/features/data/queries'
 import { closedSpans, marketStatus } from '@/features/market/market-hours'
 import { useNow } from '@/features/market/use-now'
 import { usePortfolioAddress } from '@/features/portfolio/use-portfolio-address'
+import { pnlPctOfCost } from '@/features/portfolio/portfolio-logic'
+import { ShareSpotControl } from '@/features/share/share-card'
+import type { ShareStatus } from '@/features/share/share-status'
 import { recommend } from '@/features/stock/recommend'
 import { AboutCard, ActivityCard, BestWayCard, FairPriceCard, HoldersCard, IssuerCard, VersionsCard } from '@/features/stock/stock-cards'
 import { changePct, sellableMint } from '@/features/stock/stock-math'
@@ -35,6 +40,7 @@ export default function StockScreen() {
   const { space } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
   const collection = useCollection()
+  const { account } = useSeekerWallet()
   const [range, setRange] = useState<ChartRange>('1W')
   const [scrub, setScrub] = useState<ChartPoint | null>(null)
 
@@ -73,6 +79,14 @@ export default function StockScreen() {
 
   const record = collection.items.find((item) => item.rwaId === id)
   const alertOn = !!record?.alert
+  const owned = account && account.address === portfolioAddress ? portfolio.data?.holdings.find((holding) => holding.mint === sellMint) : undefined
+  const ownedPnl = owned ? pnlPctOfCost(owned.valueUsd, owned.unrealizedPnlUsd) : null
+  const spotChange = record && record.mint === mint ? changeSince(record.priceUsd, bestVersion?.priceUsd) : null
+  const shareStatus: ShareStatus = ownedPnl !== null
+    ? { kind: 'owned', pnlPct: ownedPnl }
+    : record && spotChange !== null
+      ? { kind: 'spotted', changePct: spotChange, timestamp: record.ts }
+      : { kind: 'fresh', verdict: bestVersion?.verdict }
 
   async function toggleAlert() {
     if (record?.alert) {
@@ -146,9 +160,16 @@ export default function StockScreen() {
       header={
         <AppHeader
           back
-          right={canAlert ? (
-            <IconButton icon={alertOn ? BellRing : Bell} label={alertOn ? 'Turn off price alert' : `Alert me at ±${ALERT_PCT}%`} tone={alertOn ? 'accent' : undefined} onPress={() => { void toggleAlert() }} />
-          ) : undefined}
+          right={(
+            <View style={{ flexDirection: 'row' }}>
+              {data ? <ShareSpotControl icon data={{
+                company: data.company, symbol: bestVersion?.symbol ?? data.ticker, image: bestVersion?.image,
+                onSolana: !!mint, status: shareStatus,
+              }} /> : null}
+              {canAlert ? <IconButton icon={alertOn ? BellRing : Bell} label={alertOn ? 'Turn off price alert' : `Alert me at ±${ALERT_PCT}%`}
+                tone={alertOn ? 'accent' : undefined} onPress={() => { void toggleAlert() }} /> : null}
+            </View>
+          )}
         />
       }
       footer={footer}
