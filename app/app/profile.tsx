@@ -30,7 +30,7 @@ function walletError(error: unknown) {
 
 type Outcome = { tone: 'success' | 'error' | 'info'; message: string }
 
-export default function WalletScreen() {
+export default function ProfileScreen() {
   const wallet = useSeekerWallet()
   const network = useNetwork()
   const toast = useToast()
@@ -74,7 +74,7 @@ export default function WalletScreen() {
   }
 
   return (
-    <Screen header={<AppHeader large title="Wallet" />}>
+    <Screen header={<AppHeader back title="Profile" />}>
       <Card>
         <Label muted>Network</Label>
         <Segmented
