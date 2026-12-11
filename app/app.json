@@ -101,7 +101,8 @@
           "microphonePermission": false
         }
       ],
-      "./plugins/with-release-signing"
+      "./plugins/with-release-signing",
+      "expo-localization"
     ],
     "experiments": {
       "reactCompiler": true,

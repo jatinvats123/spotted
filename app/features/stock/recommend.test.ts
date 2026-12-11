@@ -17,6 +17,8 @@ const version: StockVersion = {
   volume24hUsd: null,
   gtScore: 79,
   holders: null,
+  premiumPct: null,
+  verdict: null,
 }
 
 describe('Solana stock recommendations', () => {
