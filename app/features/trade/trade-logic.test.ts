@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { footerState, maxBuyUsd, quoteCountdown, sellAmountRaw, sellPriceUsd, verdictForPremium, type FooterInput } from './trade-logic'
+import { footerState, limitSellAmount, maxBuyUsd, quoteCountdown, sellAmountRaw, sellPriceUsd, verdictForPremium, type FooterInput } from './trade-logic'
 
 describe('verdictForPremium', () => {
   it('matches the server thresholds', () => {
@@ -34,6 +34,22 @@ describe('maxBuyUsd', () => {
     expect(maxBuyUsd(0.005, 150, 0.01)).toBe(0)
     expect(maxBuyUsd(undefined, 1, 0)).toBeNull()
     expect(maxBuyUsd(5, null, 0)).toBeNull()
+  })
+})
+
+describe('limitSellAmount', () => {
+  it('uses the largest whole base-unit amount within $10,000 even when 25% is too large', () => {
+    const quarter = sellAmountRaw('1000000000000000', 25)
+    const result = limitSellAmount(quarter, 340.41, 6)
+    expect(result).toEqual({ amount: 29_376_340n, capped: true })
+    expect(result.amount * 34_041n).toBeLessThanOrEqual(1_000_000_000_000n)
+    expect((result.amount + 1n) * 34_041n).toBeGreaterThan(1_000_000_000_000n)
+  })
+
+  it('supports exponent notation and preserves amounts already within the limit', () => {
+    expect(limitSellAmount(10n ** 20n, 1e-7, 6)).toEqual({ amount: 10n ** 17n, capped: true })
+    expect(limitSellAmount(100n, 100, 0)).toEqual({ amount: 100n, capped: false })
+    expect(limitSellAmount(100n, null, 0)).toEqual({ amount: 100n, capped: false })
   })
 })
 

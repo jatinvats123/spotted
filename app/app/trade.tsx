@@ -26,7 +26,7 @@ import { trackSubmittedSpot, waitForConfirmation } from '@/features/trade/confir
 import { buildPaperSpotMemo } from '@/features/trade/memo'
 import { ReceiptScreen, type TradeReceipt } from '@/features/trade/receipt'
 import { PAY_TOKENS, type PayToken, SOL_FEE_RESERVE, USD_PRESETS } from '@/features/trade/tokens'
-import { footerState, MAX_BUY_USD, maxBuyUsd, QUOTE_REFRESH_MS, quoteCountdown, SELL_PERCENTS, sellAmountRaw, sellPriceUsd, verdictForPremium } from '@/features/trade/trade-logic'
+import { footerState, limitSellAmount, MAX_BUY_USD, maxBuyUsd, QUOTE_REFRESH_MS, quoteCountdown, SELL_PERCENTS, sellAmountRaw, sellPriceUsd, verdictForPremium } from '@/features/trade/trade-logic'
 import { parseTradeParams, type TradeParams } from '@/features/trade/trade-params'
 import { checkQuote, walletErrorMessage } from '@/features/trade/trade-safety'
 import { usePayBalances } from '@/features/trade/use-pay-balances'
@@ -132,7 +132,14 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
   const balance = balances.data?.[pay.symbol]
   const reserve = pay.symbol === 'SOL' ? SOL_FEE_RESERVE : 0
   const decimals = holding?.decimals
-  const amount = decimals == null ? 0n : sellAmountRaw(holding?.balanceRaw ?? null, percent)
+  const sellOptions = SELL_PERCENTS.map((value) => {
+    const rawAmount = sellAmountRaw(holding?.balanceRaw ?? null, value)
+    const { amount, capped } = decimals == null
+      ? { amount: 0n, capped: false }
+      : limitSellAmount(rawAmount, holding?.priceUsd ?? null, decimals)
+    return { value, amount, label: capped ? 'Max $10k' : value + '%' }
+  })
+  const amount = sellOptions.find((option) => option.value === percent)?.amount ?? 0n
   const sellValue = decimals != null && holding?.priceUsd != null ? baseUnitsToNumber(amount, decimals) * holding.priceUsd : null
   const taker = !devnet && (!selling || ownsHolding) ? owner : undefined
   const input: QuoteInput | null = selling
@@ -315,7 +322,8 @@ function TradeForm({ params, onBack }: { params: TradeParams; onBack: () => void
             <AmountDisplay readOnly prefix="" suffix={symbol} value={decimals != null ? formatTokenAmount(baseUnitsToNumber(amount, decimals)) : '—'}
               accessibilityLabel="Amount to sell" hint={sellValue != null ? <Caption muted tabular>{'≈ ' + priceFormat(sellValue)}</Caption> : undefined} />
             <Segmented label="Share of balance" disabled={!!stage || !holding?.balanceRaw} value={percent}
-              onChange={setPercent} options={SELL_PERCENTS.map((value) => ({ value, label: value + '%' }))} />
+              onChange={setPercent} options={sellOptions} />
+            <Caption muted>Up to $10,000 per sale</Caption>
             {portfolio.error ? <Notice tone="error">Could not load holdings. Pull down to retry.</Notice> : null}
             {portfolio.isSuccess && !holding ? <Notice tone="info">{'Not enough ' + symbol}</Notice> : null}
             {holding && !holding.balanceRaw ? <Notice tone="warn">The exact token balance is unavailable. Pull down to retry.</Notice> : null}

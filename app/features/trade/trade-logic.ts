@@ -4,6 +4,7 @@ export type TradeSide = 'buy' | 'sell'
 
 export const SELL_PERCENTS = [25, 50, 75, 100] as const
 export const MAX_BUY_USD = 500
+const MAX_SELL_USD = 10_000n
 export const QUOTE_REFRESH_MS = 15_000
 
 /** Same thresholds as the server's fair-price verdict: within 0.5% is fair, 2% and beyond is a full premium or discount. */
@@ -20,6 +21,19 @@ export function sellAmountRaw(balanceRaw: string | null, percent: number): bigin
   if (!balanceRaw || !/^\d+$/.test(balanceRaw) || !Number.isInteger(percent) || percent <= 0) return 0n
   const balance = BigInt(balanceRaw)
   return percent >= 100 ? balance : (balance * BigInt(percent)) / 100n
+}
+
+export function limitSellAmount(amount: bigint, priceUsd: number | null, decimals: number) {
+  if (priceUsd === null || !Number.isFinite(priceUsd) || priceUsd <= 0) return { amount, capped: false }
+  // Use the price's decimal representation, including very small prices printed in scientific notation.
+  const [mantissa, exponent = '0'] = priceUsd.toString().split('e')
+  const [whole, fraction = ''] = mantissa.split('.')
+  const scale = decimals + fraction.length - Number(exponent)
+  const price = BigInt(whole + fraction)
+  const max = scale >= 0
+    ? (MAX_SELL_USD * 10n ** BigInt(scale)) / price
+    : MAX_SELL_USD / (price * 10n ** BigInt(-scale))
+  return { amount: amount > max ? max : amount, capped: amount > max }
 }
 
 /** The largest whole-cent USD buy the balance covers, capped at the per-trade limit. Null when it can't be known. */
