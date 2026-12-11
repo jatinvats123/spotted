@@ -2,6 +2,7 @@ import { Href, Stack, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 // Importing this defines the background price-alert task at startup, so WorkManager runs can find it.
@@ -32,10 +33,12 @@ function AlertsBridge() {
 export default function RootLayout() {
   const { colors, scheme } = useTheme()
   return (
-    <AppProviders>
-      <AlertsBridge />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-    </AppProviders>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
+      <AppProviders>
+        <AlertsBridge />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      </AppProviders>
+    </GestureHandlerRootView>
   )
 }
