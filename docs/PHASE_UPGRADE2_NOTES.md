@@ -88,14 +88,14 @@ The final audit added attribution to stock, token and Spotted price surfaces. Th
 | ✅ | Stock v2 and closed-market chart | Four ranges, a selected point, the three fair-price values, sources, versions, Activity, Holders, token controls, issuer and sticky trade controls. |
 | ✅ | Discover live movers and rankings | Production catalog and the release's closed-market Discover screen. |
 | ❌ | Portfolio holdings and live PnL | Real balances and thin-exit warnings verified. The sample wallet supplied no stock PnL. |
-| ❌ | Buy and sell plus confirmed devnet paper receipt | Quote and guard evidence are available. The devnet confirmation and resulting receipt and Spotted entry remain blocked. |
+| ❌ | Buy and sell plus confirmed devnet paper receipt | Quotes and wallet guards were verified. Two paper memos finalized on devnet, but Spotted's confirmation request failed to resolve the RPC host, so the receipts and Spotted entries were absent. |
 | ✅ | Local currency and USD trade amount | INR display on market screens and the INR hint beside a USD buy amount. |
 | ✅ | Market attribution and wording | Screen-by-screen audit and app source search. |
-| ❌ | Full release matrix and screenshots | Both themes captured. The transaction rows and live Portfolio PnL remain incomplete. |
+| ❌ | Full release matrix and screenshots | Both themes, the Profile memo and Explorer passed. The in-app paper receipt and live Portfolio PnL remain open. |
 
 ## Open verification
 
-- The Fake Wallet had no devnet SOL. Its earlier paper-spot attempts left no transaction entries on devnet. A funded test account is required to verify memo confirmation, Explorer, the paper-spot receipt and the Portfolio Spotted entry.
+- The funded Fake Wallet finalized separate Tesla and Apple paper memos and the Profile test memo on devnet. Profile opened the matching Explorer page. Android reported a DNS error for `api.devnet.solana.com` during both paper-spot confirmations in Spotted, and the app did not show a receipt or save either paper spot to Portfolio. [Funded devnet QA](QA.md#funded-devnet-retest)
 - The public debug wallet demonstrated live stock positions and thin-exit warnings. CoinGecko supplied no per-stock PnL for it. The smallest position also exceeded the sell cap at 25%, so the app never showed a priced sale from that holding. The standalone unsigned sell quote succeeded.
 - The final vision corpus scored 10/15 end to end and 10/10 on HTTP 200 responses, with a 3,011 ms median across all requests. Five provider errors kept the run below the threshold. The live gallery retry succeeded on the Tesla badge. [Vision evaluation](VISION_EVAL.md)
 - GitHub is public and the landing page already targets the correct Releases URL. The next push requires the GitHub CLI `workflow` scope and explicit approval. Remote CI verification follows that push.
