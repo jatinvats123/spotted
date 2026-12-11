@@ -33,9 +33,3 @@ export function stepsAfterIdentify(hasMatch: boolean): ScanSteps {
     ? { identify: 'done', match: 'done', liquidity: 'active' }
     : { identify: 'done', match: 'skipped', liquidity: 'skipped' }
 }
-
-/** Compact liquidity label: "$1.2M". */
-export function liquidityLabel(usd: number | null | undefined): string {
-  if (usd === null || usd === undefined || !Number.isFinite(usd)) return '—'
-  return '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(usd)
-}

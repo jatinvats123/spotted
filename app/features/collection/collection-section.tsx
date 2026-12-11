@@ -6,12 +6,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import {
   Attribution, Badge, Body, Button, Caption, Card, ChangePill, Display, EmptyState, IconButton, Label, ListRow, Notice,
-  Segmented, Sheet, StatGrid, StatTile, TokenLogo, formatUsd, useToast,
+  Segmented, Sheet, StatGrid, StatTile, TokenLogo, useToast,
 } from '@/components/ui'
 import { useSeekerWallet } from '@/components/seeker-wallet-provider'
 import { useTheme } from '@/constants/spotted-theme'
 import { ALERT_THRESHOLDS } from '@/features/alerts/alert-check'
 import { enableAlerts } from '@/features/alerts/alerts-native'
+import { useMoney } from '@/features/currency/currency'
 import { useSeekerStatus } from '@/features/seeker/use-seeker-status'
 import { formatTokenAmount } from '@/features/trade/amounts'
 import { tradeHref } from '@/features/trade/trade-params'
@@ -131,7 +132,6 @@ export function CollectionSection() {
       {items.map((spot) => (
         <SpotCard key={spot.id} spot={spot} live={prices.data?.[spot.mint]} onOpen={() => open(spot)} onMore={() => setSelectedId(spot.id)} />
       ))}
-      {items.length > 1 ? <Attribution kind="onchain" align="center" /> : null}
 
       <Sheet visible={selected !== null} onClose={() => setSelectedId(null)} title={selected ? selected.symbol : undefined}>
         {selected ? (
@@ -170,6 +170,7 @@ function SpotCard({ spot, live, onOpen, onMore }: {
   onMore: () => void
 }) {
   const { space } = useTheme()
+  const money = useMoney()
   const now = live?.priceUsd ?? null
   const change = changeSince(spot.priceUsd, now)
 
@@ -187,16 +188,17 @@ function SpotCard({ spot, live, onOpen, onMore }: {
         <IconButton icon={EllipsisVertical} label={`More for ${spot.symbol}`} onPress={onMore} />
       </View>
       <Body tabular>
-        {spot.priceUsd !== null ? `Spotted ${formatUsd(spot.priceUsd)} · ${day(spot.ts)}` : `Spotted ${day(spot.ts)}`}
-        {now !== null ? ` → now ${formatUsd(now)}` : ''}
+        {spot.priceUsd !== null ? `Spotted ${money.format(spot.priceUsd)} · ${day(spot.ts)}` : `Spotted ${day(spot.ts)}`}
+        {now !== null ? ` → now ${money.format(now)}` : ''}
       </Body>
       {spot.kind === 'buy' && spot.amount ? (
-        <Caption muted tabular>You hold {formatTokenAmount(spot.amount)} {spot.symbol}{now !== null ? ` · worth ${formatUsd(spot.amount * now)}` : ''}</Caption>
+        <Caption muted tabular>You hold {formatTokenAmount(spot.amount)} {spot.symbol}{now !== null ? ` · worth ${money.format(spot.amount * now)}` : ''}</Caption>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space.s, flexWrap: 'wrap' }}>
         <Badge tone={kindTone[spot.kind]}>{kindLabel[spot.kind]}</Badge>
         {spot.alert ? <Badge>{`Alert ±${spot.alert.thresholdPct}%`}</Badge> : null}
       </View>
+      <Attribution kind="onchain" />
     </Card>
   )
 }

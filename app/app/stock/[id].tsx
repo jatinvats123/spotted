@@ -40,7 +40,10 @@ export default function StockScreen() {
 
   const stock = useStock(id)
   const data = stock.data
-  const { best, reasons } = useMemo(() => recommend(data?.versions ?? [], data?.fair.referenceKind ?? null), [data])
+  const { best, reasons } = useMemo(
+    () => recommend(data?.versions ?? [], data?.fair.referenceKind ?? null, (usd) => money.format(usd, { compact: true })),
+    [data, money],
+  )
   const bestVersion = best?.version ?? null
   const mint = bestVersion?.solanaMint ?? null
   const ohlcv = useTokenOhlcv(mint, range)
@@ -184,6 +187,7 @@ export default function StockScreen() {
               <ChangePill value={shownChange} suffix={scrub ? undefined : range} />
             </View>
             <Caption muted>{bestVersion?.solanaMint ? `${bestVersion.symbol} on Solana · GeckoTerminal` : 'Tokenized market price (all chains)'}</Caption>
+            <Attribution kind={bestVersion?.solanaMint ? 'onchain' : 'market'} />
           </View>
 
           <Card>

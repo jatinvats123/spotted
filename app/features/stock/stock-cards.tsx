@@ -5,7 +5,7 @@ import { Linking, Text, View } from 'react-native'
 import {
   Attribution, Body, BodyStrong, Button, Caption, Card, ChangePill, CopyField, Disclosure, DistributionBar, H2, Label,
   LiquidityBar, ListRow, Notice, PressureBar, Segmented, Skeleton, Sparkline, StatGrid, StatTile, Title, TokenLogo, VerdictChip,
-  formatCompactUsd, shortAddress,
+  shortAddress,
 } from '@/components/ui'
 import { tabular, useTheme } from '@/constants/spotted-theme'
 import { useMoney } from '@/features/currency/currency'
@@ -60,7 +60,7 @@ export function FairPriceCard({ version, fair, marketOpen }: { version: StockVer
                 <Body tabular>{money.format(s.index)}</Body>
               </View>
               <Caption muted tabular>
-                {`OI ${formatCompactUsd(s.openInterestUsd)} · funding ${s.fundingRate === null ? '—' : s.fundingRate.toFixed(3) + '%'} · updated ${s.lastTradedAt ? timeAgo(Date.parse(s.lastTradedAt), now) : '—'}`}
+                {`OI ${money.format(s.openInterestUsd, { compact: true })} · funding ${s.fundingRate === null ? '—' : s.fundingRate.toFixed(3) + '%'} · updated ${s.lastTradedAt ? timeAgo(Date.parse(s.lastTradedAt), now) : '—'}`}
               </Caption>
             </View>
           ))}
@@ -116,6 +116,8 @@ export function BestWayCard({ version, reasons }: { version: StockVersion; reaso
         ))}
       </View>
       <Caption muted>Ranked by pool liquidity, price vs the perp index and GT Score. Not financial advice.</Caption>
+      <Attribution kind="onchain" />
+      <Attribution kind="market" />
     </Card>
   )
 }
@@ -145,7 +147,7 @@ export function VersionsCard({ versions }: { versions: StockVersion[] }) {
           />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
             <View style={{ flex: 1 }}><LiquidityBar value={v.liquidityUsd} max={maxLiquidity} /></View>
-            <Caption muted tabular>{formatCompactUsd(v.liquidityUsd)}</Caption>
+            <Caption muted tabular>{money.format(v.liquidityUsd, { compact: true })}</Caption>
           </View>
         </View>
       ))}
@@ -160,9 +162,10 @@ export function VersionsCard({ versions }: { versions: StockVersion[] }) {
               right={money.format(v.priceUsd)}
             />
           ))}
+          <Attribution kind="market" />
         </Disclosure>
       ) : null}
-      <Attribution kind="onchain" />
+      {solana.length > 0 ? <Attribution kind="onchain" /> : null}
     </Card>
   )
 }

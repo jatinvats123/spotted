@@ -24,7 +24,11 @@ function clamp(score: number) {
  * Ranks the buyable Solana versions: 0.5 · pool liquidity + 0.3 · closeness to the reference + 0.2 · GT Score.
  * The premium is the server's `premiumPct`, measured against `fair.reference` (the perp index when there is one).
  */
-export function recommend(versions: StockVersion[], referenceKind: ReferenceKind) {
+export function recommend(
+  versions: StockVersion[],
+  referenceKind: ReferenceKind,
+  formatLiquidity: (usd: number) => string = (usd) => dollars.format(usd),
+) {
   const ranked: RankedVersion[] = versions
     .filter(buyable)
     .map((version) => {
@@ -39,7 +43,7 @@ export function recommend(versions: StockVersion[], referenceKind: ReferenceKind
   const best = ranked[0] ?? null
   const reasons: string[] = []
   if (best) {
-    const liquidity = dollars.format(best.version.liquidityUsd)
+    const liquidity = formatLiquidity(best.version.liquidityUsd)
     const deepest = ranked.every(({ version }) => version.liquidityUsd <= best.version.liquidityUsd)
     reasons.push((deepest ? 'Deepest Solana pool · ' : 'Solana pool liquidity · ') + liquidity)
     if (best.premiumPct !== null) {

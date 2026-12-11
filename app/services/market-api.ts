@@ -217,7 +217,13 @@ export class MarketError extends Error {
 }
 
 export async function marketRequest<T>(path: string, signal: AbortSignal, init?: RequestInit): Promise<T> {
-  const response = await fetch(base + path, { ...init, signal })
+  let response: Response
+  try {
+    response = await fetch(base + path, { ...init, signal })
+  } catch (error) {
+    if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+    throw new MarketError('Could not reach Spotted. Check your connection.', 0)
+  }
   if (!response.ok) {
     const responseBody: { error?: { message?: string } } | null = await response.json().catch(() => null)
     throw new MarketError(responseBody?.error?.message ?? 'The request failed. Try again.', response.status)

@@ -15,7 +15,7 @@ import { recommend } from '@/features/stock/recommend'
 import { tradeHref } from '@/features/trade/trade-params'
 import type { StockHit } from '@/services/market-api'
 import type { VisionResult } from '@/services/vision-api'
-import { confidenceMeta, liquidityLabel } from './spot-logic'
+import { confidenceMeta } from './spot-logic'
 
 export type SheetContent = { kind: 'result'; result: VisionResult } | { kind: 'error'; message: string }
 
@@ -138,7 +138,7 @@ function StockContent({ stockId, result, original, onPick, onClose }: {
           </View>
           <Body>
             Best way to own: <Text style={{ fontWeight: '700' }}>{best.symbol}</Text>
-            {best.issuer ? ` by ${best.issuer}` : ''} · {liquidityLabel(best.liquidityUsd)} liquidity
+            {best.issuer ? ` by ${best.issuer}` : ''} · {money.format(best.liquidityUsd, { compact: true })} liquidity
           </Body>
           <Button
             title="Buy $5"

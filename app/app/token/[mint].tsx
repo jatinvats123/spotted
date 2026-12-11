@@ -4,9 +4,10 @@ import { ShieldCheck, ShieldAlert, ShoppingBag } from 'lucide-react-native'
 import { View } from 'react-native'
 import {
   AppHeader, Attribution, Badge, Button, Caption, Card, ChangePill, CopyField, Display, H1, H2, ListRow, Notice, PriceText,
-  Screen, Skeleton, StatGrid, StatTile, TokenLogo, formatCompactUsd, formatUsd,
+  Screen, Skeleton, StatGrid, StatTile, TokenLogo,
 } from '@/components/ui'
 import { useTheme } from '@/constants/spotted-theme'
+import { useMoney } from '@/features/currency/currency'
 import { tradeHref } from '@/features/trade/trade-params'
 import { getToken } from '@/services/market-api'
 
@@ -34,6 +35,7 @@ function AuthorityRow({ label, value }: { label: string; value: string | null })
 export default function TokenScreen() {
   const router = useRouter()
   const { space } = useTheme()
+  const money = useMoney()
   const { mint } = useLocalSearchParams<{ mint: string }>()
   const token = useQuery({
     queryKey: ['solana-token', mint],
@@ -84,18 +86,19 @@ export default function TokenScreen() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, flexWrap: 'wrap' }}>
-              {data.priceUsd === null ? <Display muted>—</Display> : <PriceText value={data.priceUsd} size="display" />}
+              {data.priceUsd === null ? <Display muted>—</Display> : <PriceText value={data.priceUsd} size="display" format={money.format} />}
               <ChangePill value={data.change24h} suffix="24h" />
             </View>
+            <Attribution kind="onchain" />
           </View>
 
           <Card>
             <StatGrid>
-              <StatTile label="Price" value={formatUsd(data.priceUsd)} />
+              <StatTile label="Price" value={money.format(data.priceUsd)} />
               <StatTile label="24h change" value={data.change24h === null ? '—' : (data.change24h >= 0 ? '+' : '−') + Math.abs(data.change24h).toFixed(2) + '%'} tone={data.change24h === null ? undefined : data.change24h < 0 ? 'loss' : 'gain'} />
               <StatTile label="GT Score" value={data.gtScore === null ? '—' : String(Math.round(data.gtScore))} />
               <StatTile label="Holders" value={data.holders === null ? '—' : data.holders.toLocaleString('en-US')} />
-              <StatTile label="Top pool liquidity" value={formatCompactUsd(pool?.liquidityUsd ?? null)} hint={pool?.name} />
+              <StatTile label="Top pool liquidity" value={money.format(pool?.liquidityUsd, { compact: true })} hint={pool?.name} />
             </StatGrid>
             <Attribution kind="onchain" />
           </Card>

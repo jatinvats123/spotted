@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confidenceMeta, liquidityLabel, SCAN_LIMIT_MESSAGE, scanErrorMessage, stepsAfterIdentify } from './spot-logic'
+import { confidenceMeta, SCAN_LIMIT_MESSAGE, scanErrorMessage, stepsAfterIdentify } from './spot-logic'
 
 describe('confidenceMeta', () => {
   it('maps model confidence to a badge', () => {
@@ -25,12 +25,5 @@ describe('stepsAfterIdentify', () => {
   it('never claims a match the response does not have', () => {
     expect(stepsAfterIdentify(true)).toEqual({ identify: 'done', match: 'done', liquidity: 'active' })
     expect(stepsAfterIdentify(false)).toEqual({ identify: 'done', match: 'skipped', liquidity: 'skipped' })
-  })
-})
-
-describe('liquidityLabel', () => {
-  it('formats compact dollars and hides missing values', () => {
-    expect(liquidityLabel(1_234_000)).toBe('$1.2M')
-    expect(liquidityLabel(null)).toBe('—')
   })
 })

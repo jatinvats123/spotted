@@ -33,6 +33,11 @@ describe('formatMoney', () => {
     expect(formatMoney(2_000_000, 'EUR', 1, { compact: true }, 'de-DE')).toBe('2M\u00a0€')
   })
 
+  it('converts USD liquidity before applying INR compact units', () => {
+    expect(formatMoney(1_900_000, 'INR', 92.38, { compact: true })).toBe('₹175.52M')
+    expect(formatMoney(null, 'INR', 92.38, { compact: true })).toBe('—')
+  })
+
   it('shows a dash for missing values or rates', () => {
     expect(formatMoney(null, 'USD', 1)).toBe('—')
     expect(formatMoney(undefined, 'USD', 1)).toBe('—')
