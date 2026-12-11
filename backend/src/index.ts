@@ -12,6 +12,7 @@ import { collection } from './collection'
 import { buildStock, metadataTtl, params, stockId } from './stock'
 import { swap } from './swap'
 import { signatureStatus } from './signature'
+import { assetLinks } from './assetlinks'
 import { vision, type VisionBindings } from './vision'
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
@@ -36,12 +37,13 @@ function validQuery(value: string | undefined) {
 
 app.use('*', async (c, next) => {
   await next()
-  // A route may opt out of caching by setting no-store itself (e.g. Discover while the catalog builds).
-  if (c.res.headers.get('Cache-Control') === 'no-store') return
+  // Keep any explicit policy set by the route.
+  if (c.res.headers.has('Cache-Control')) return
   c.res.headers.set('Cache-Control', cacheControlFor(c.req.path, c.res.status, new URL(c.req.url).searchParams))
 })
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
+app.get('/.well-known/assetlinks.json', (c) => c.json(assetLinks, 200, { 'Cache-Control': 'public, max-age=3600' }))
 
 function limitWith(binding: 'REQUEST_LIMIT' | 'SWAP_LIMIT'): MiddlewareHandler<{ Bindings: Bindings }> {
   return async (c, next) => {
