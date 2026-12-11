@@ -11,16 +11,15 @@ import { cacheControlFor } from './cache-control'
 import { collection } from './collection'
 import { buildStock, metadataTtl, params, stockId } from './stock'
 import { swap } from './swap'
-import { signatureStatus } from './signature'
+import { signatureStatus, type SignatureBindings } from './signature'
 import { assetLinks } from './assetlinks'
 import { vision, type VisionBindings } from './vision'
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
 
-type Bindings = VisionBindings & {
+type Bindings = VisionBindings & SignatureBindings & {
   COINGECKO_API_KEY?: string
   JUPITER_API_KEY?: string
-  MAINNET_RPC_URL?: string
   REQUEST_LIMIT: Limiter
   SWAP_LIMIT: Limiter
   SPOTTED_KV: KVNamespace

@@ -41,3 +41,15 @@ it('reports failed and unknown status using the configured mainnet RPC', async (
   expect(result.response.headers.get('cache-control')).toBe('no-store')
   expect(fetch.mock.calls[0]?.[0]).toBe('https://rpc.example.com')
 })
+
+it('falls back to the second devnet RPC when the official RPC rejects the Worker', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ result: { value: [{ confirmationStatus: 'finalized', err: null }] } }))
+  vi.stubGlobal('fetch', fetch)
+  const result = await request(`${path}?cluster=devnet`)
+  expect(result.body).toEqual({ status: 'finalized', err: null })
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    'https://api.devnet.solana.com', 'https://solana-devnet.api.onfinality.io/public',
+  ])
+})
