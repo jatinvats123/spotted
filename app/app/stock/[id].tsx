@@ -204,7 +204,7 @@ export default function StockScreen() {
               </View>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, flexWrap: 'wrap' }}>
-              {shownPrice === null ? <Display muted>—</Display> : <PriceText value={shownPrice} size="display" flash={!scrub} format={(v) => money.format(v)} />}
+              {shownPrice === null ? <Display muted>—</Display> : <PriceText value={shownPrice} size="display" countUp flash={!scrub} format={(v) => money.format(v)} />}
               <ChangePill value={shownChange} suffix={scrub ? undefined : range} />
             </View>
             <Caption muted>{bestVersion?.solanaMint ? `${bestVersion.symbol} on Solana · GeckoTerminal` : 'Tokenized market price (all chains)'}</Caption>

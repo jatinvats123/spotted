@@ -20,9 +20,10 @@ export function SpottedTabBar({ state, emitter, navigateToTab }: BottomTabBarPro
   const insets = useSafeAreaInsets()
 
   function go(key: string, focused: boolean) {
-    void Haptics.selectionAsync().catch(() => undefined)
     const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true })
-    if (!focused && !event.defaultPrevented) navigateToTab(key)
+    if (focused || event.defaultPrevented) return
+    void Haptics.selectionAsync().catch(() => undefined)
+    navigateToTab(key)
   }
 
   const routes = state.routes.filter((route) => route.name === CENTRE || route.name in SIDE_TABS)

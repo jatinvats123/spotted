@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated'
 import { useTheme } from '@/constants/spotted-theme'
+import { useReducedMotionPreference } from '@/features/accessibility/use-reduced-motion'
 
 const ARM = 36
 const STROKE = 4
@@ -23,9 +24,14 @@ export function Viewfinder({ locked, height }: { locked: boolean; height: number
   const box = viewfinderBox(width, height)
   const breathe = useSharedValue(1)
   const tight = useSharedValue(0)
+  const reduced = useReducedMotionPreference()
 
   useEffect(() => {
-    if (locked) {
+    if (reduced) {
+      cancelAnimation(breathe)
+      breathe.value = 1
+      tight.value = locked ? 1 : 0
+    } else if (locked) {
       cancelAnimation(breathe)
       breathe.value = withTiming(1, { duration: 120 })
       tight.value = withSpring(1, { damping: 12, stiffness: 220 })
@@ -34,7 +40,7 @@ export function Viewfinder({ locked, height }: { locked: boolean; height: number
       breathe.value = withRepeat(withTiming(1.03, { duration: 800, easing: Easing.inOut(Easing.quad) }), -1, true)
     }
     return () => cancelAnimation(breathe)
-  }, [locked, breathe, tight])
+  }, [locked, breathe, reduced, tight])
 
   const frame = useAnimatedStyle(() => ({ transform: [{ scale: breathe.value * (1 - 0.08 * tight.value) }] }))
 

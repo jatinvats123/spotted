@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics'
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native'
-import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { cancelAnimation, Easing, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useTheme, withAlpha } from '@/constants/spotted-theme'
 
 /**
@@ -37,7 +37,8 @@ export function HoldToConfirm({
   const start = () => {
     if (disabled) return
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined)
-    progress.value = withTiming(1, { duration: durationMs, easing: Easing.linear }, (finished) => {
+    // The duration gates confirmation, so the system motion setting cannot shorten the hold.
+    progress.value = withTiming(1, { duration: durationMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
       if (finished) runOnJS(complete)()
     })
   }
@@ -68,8 +69,8 @@ export function HoldToConfirm({
       }}
     >
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: colors.accent }, fill]} />
-      <View style={{ paddingHorizontal: space.xl }}>
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[type.bodyStrong, { color: colors.onAccent }]}>{label}</Text>
+      <View style={{ maxWidth: '100%', paddingHorizontal: space.xl, paddingVertical: space.xs }}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>{label}</Text>
       </View>
     </Pressable>
   )

@@ -48,6 +48,7 @@ export function Button({
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: size === 'sm' ? space.m : space.xl,
+        paddingVertical: space.xs,
         borderRadius: radius.m,
         backgroundColor: background,
         borderWidth: variant === 'secondary' ? 1 : 0,
@@ -55,9 +56,9 @@ export function Button({
         opacity: disabled && !loading ? 0.45 : 1,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%', gap: space.s }}>
         {loading ? <ActivityIndicator color={foreground} /> : Icon ? <Icon size={size === 'sm' ? 16 : 20} color={foreground} strokeWidth={2.2} /> : null}
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[label, { color: foreground, opacity: loading ? 0.8 : 1 }]}>
+        <Text maxFontSizeMultiplier={1.3} style={[label, { color: foreground, opacity: loading ? 0.8 : 1, flexShrink: 1, textAlign: 'center' }]}>
           {title}
         </Text>
       </View>

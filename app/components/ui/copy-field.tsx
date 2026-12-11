@@ -17,9 +17,14 @@ export function CopyField({ label, value, display }: { label: string; value: str
       accessibilityLabel={'Copy ' + label}
       accessibilityHint={value}
       onPress={() => {
-        Clipboard.setString(value)
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
-        toast.show('Copied')
+        try {
+          Clipboard.setString(value)
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
+          toast.show('Copied')
+        } catch {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined)
+          toast.show('Could not copy. Try again.', 'error')
+        }
       }}
       style={{
         minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.m,

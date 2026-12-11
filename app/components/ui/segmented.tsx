@@ -56,7 +56,8 @@ export function Segmented<T extends string | number>({
             }}
             style={{ flex: 1, height, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
           >
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[type.bodyStrong, { fontSize: size === 'sm' ? 13 : 14, color: selected ? colors.text : colors.muted }]}>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}
+              style={[type.bodyStrong, { maxWidth: '100%', fontSize: size === 'sm' ? 13 : 14, color: selected ? colors.text : colors.muted }]}>
               {option.label}
             </Text>
             {option.hint ? <Caption muted numberOfLines={1} tabular>{option.hint}</Caption> : null}

@@ -6,6 +6,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { tabular, useTheme, withAlpha } from '@/constants/spotted-theme'
+import { useReducedMotionPreference } from '@/features/accessibility/use-reduced-motion'
 import { indexFromX, pathFromPoints, resolveTone, scrubLabel, xForTime } from './chart-math'
 import { EmptyState } from './empty-state'
 import { formatUsd } from './format'
@@ -35,6 +36,7 @@ export function InteractiveChart({
   const lastHaptic = useRef(0)
   const lastIndex = useRef<number | null>(null)
   const reveal = useSharedValue(0)
+  const reduced = useReducedMotionPreference()
 
   const values = useMemo(() => candles.map((c) => c.c), [candles])
   const times = useMemo(() => candles.map((c) => c.t), [candles])
@@ -44,10 +46,14 @@ export function InteractiveChart({
 
   useEffect(() => {
     if (!width) return
+    if (reduced) {
+      reveal.value = width
+      return
+    }
     reveal.value = 0
     reveal.value = withTiming(width, { duration: 450, easing: Easing.out(Easing.cubic) })
-  }, [dataKey, width, reveal])
-  const revealStyle = useAnimatedStyle(() => ({ width: reveal.value }))
+  }, [dataKey, reduced, width, reveal])
+  const revealStyle = useAnimatedStyle(() => ({ width: reduced ? width : reveal.value }))
 
   const update = useCallback((x: number) => {
     const next = indexFromX(x, width, candles.length)

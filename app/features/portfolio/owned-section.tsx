@@ -73,7 +73,7 @@ export function OwnedSection({ address, devnet, query }: {
         <>
           <View style={{ gap: space.xs }}>
             <Label muted>{walletDisplayName(address, skrName) + "'s tokenized stocks"}</Label>
-            <PriceText value={data.stocksValueUsd} size="display" format={(v) => money.format(v)} />
+            <PriceText value={data.stocksValueUsd} size="display" countUp format={(v) => money.format(v)} />
             {pnl ? <View style={{ flexDirection: 'row' }}><Badge tone={pnlTone}>{`${pnl} unrealized`}</Badge></View> : null}
             <Caption muted tabular>{`Cash & crypto ${money.format(data.otherValueUsd)}`}</Caption>
           </View>
