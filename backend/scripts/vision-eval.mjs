@@ -68,16 +68,20 @@ async function identify(file) {
   return { status: 429, ms: null, body: null }
 }
 
-const files = (await readdir(PHOTO_DIR)).filter((name) => /\.jpe?g$/i.test(name)).sort()
-if (files.length === 0) {
-  console.error('No .jpg photos in ' + PHOTO_DIR)
+const photoPattern = /^([a-z0-9]+(?:-[a-z0-9]+)*)-\d+\.jpg$/i
+const files = (await readdir(PHOTO_DIR, { withFileTypes: true }))
+  .filter((entry) => entry.isFile() && photoPattern.test(entry.name))
+  .map((entry) => entry.name)
+  .sort()
+if (files.length < 12) {
+  console.error(`Expected at least 12 photos named <brand>-<n>.jpg in ${PHOTO_DIR}, found ${files.length}.`)
   process.exit(1)
 }
 
 const rows = []
 for (const [index, name] of files.entries()) {
   if (index > 0) await sleep(SPACING_MS)
-  const brand = name.replace(/\.jpe?g$/i, '').replace(/-\d+$/, '').toLowerCase()
+  const brand = name.match(photoPattern)[1].toLowerCase()
   const result = await identify(join(PHOTO_DIR, name))
   const correct = result.status === 200 ? judge(brand, result.body) : false
   rows.push({ name, brand, ...result, correct })
