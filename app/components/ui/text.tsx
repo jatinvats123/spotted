@@ -11,7 +11,7 @@ export type TextPrimitiveProps = PropsWithChildren<{
   numberOfLines?: number
   center?: boolean
   style?: TextStyle
-}> & Pick<TextProps, 'accessibilityRole' | 'accessibilityLabel' | 'selectable'>
+}> & Pick<TextProps, 'accessibilityRole' | 'accessibilityLabel' | 'allowFontScaling' | 'selectable'>
 
 function make(variant: TypeVariant, header = false) {
   function Primitive({ children, muted, tone, tabular, numberOfLines, center, style, ...rest }: TextPrimitiveProps) {

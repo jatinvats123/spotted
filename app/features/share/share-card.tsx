@@ -37,20 +37,20 @@ function ShareCard({ data, identity, target }: { data: ShareSpotData; identity: 
           fill="none" stroke={accent} strokeWidth={2} />
       </Svg>
       <View style={styles.title}>
-        <Label style={{ color: accent }}>I SPOTTED</Label>
-        <H1 numberOfLines={3} style={styles.company}>{data.company}</H1>
+        <Label allowFontScaling={false} style={{ color: accent }}>I SPOTTED</Label>
+        <H1 allowFontScaling={false} numberOfLines={3} style={styles.company}>{data.company}</H1>
       </View>
       <View style={styles.middle}>
         <View style={styles.token}>
           <TokenLogo uri={data.image} label={data.symbol} size={64} />
-          <BodyStrong style={{ color: text, flexShrink: 1 }}>{data.symbol + (data.onSolana ? ' on Solana' : '')}</BodyStrong>
+          <BodyStrong allowFontScaling={false} style={{ color: text, flexShrink: 1 }}>{data.symbol + (data.onSolana ? ' on Solana' : '')}</BodyStrong>
         </View>
-        {status ? <BodyStrong style={{ color: text }}>{status}</BodyStrong> : null}
-        {identity ? <Caption style={{ color: muted }}>{identity}</Caption> : null}
+        {status ? <BodyStrong allowFontScaling={false} style={{ color: text }}>{status}</BodyStrong> : null}
+        {identity ? <Caption allowFontScaling={false} style={{ color: muted }}>{identity}</Caption> : null}
       </View>
       <View style={styles.footer}>
-        <Caption style={{ color: text, fontSize: 11 }}>Spotted · Point. Spot. Own.</Caption>
-        <Caption style={{ color: muted, fontSize: 11 }}>Data by CoinGecko</Caption>
+        <Caption allowFontScaling={false} style={{ color: text, fontSize: 11, flexShrink: 1 }}>Spotted · Point. Spot. Own.</Caption>
+        <Caption allowFontScaling={false} style={{ color: muted, fontSize: 11 }}>Data by CoinGecko</Caption>
       </View>
     </View>
   )
